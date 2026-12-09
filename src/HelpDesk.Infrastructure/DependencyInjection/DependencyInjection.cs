@@ -1,4 +1,6 @@
-﻿namespace HelpDesk.Infrastructure.DependencyInjection;
+using HelpDesk.Infrastructure.Notifications;
+
+namespace HelpDesk.Infrastructure.DependencyInjection;
 
 public static class DependencyInjection
 {
@@ -24,17 +26,31 @@ public static class DependencyInjection
 
         services.AddScoped<ICurrentUserService, CurrentUserService>();
 
-        if (FirebaseApp.DefaultInstance is null)
-        {
-            FirebaseApp.Create(new AppOptions
-            {
-                Credential = GoogleCredential.GetApplicationDefault(),
-                ProjectId = configuration["Firebase:ProjectId"]
-            });
-        }
-
-        services.AddScoped<INotificationSender, FirebaseNotificationSender>();
+        AddNotificationSender(services, configuration);
 
         return services;
+    }
+
+    private static void AddNotificationSender(IServiceCollection services, IConfiguration configuration)
+    {
+        try
+        {
+            if (FirebaseApp.DefaultInstance is null)
+            {
+                FirebaseApp.Create(new AppOptions
+                {
+                    Credential = GoogleCredential.GetApplicationDefault(),
+                    ProjectId = configuration["Firebase:ProjectId"]
+                });
+            }
+
+            services.AddScoped<INotificationSender, FirebaseNotificationSender>();
+        }
+        catch (Exception)
+        {
+            // Without Google credentials the app used to crash at startup. Push
+            // notifications are optional, so fall back to a no-op sender instead.
+            services.AddScoped<INotificationSender, NullNotificationSender>();
+        }
     }
 }

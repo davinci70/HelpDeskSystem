@@ -10,13 +10,13 @@ public sealed class GetTicketsQueryHandler(IApplicationDbContext context, ICurre
 
     public async Task<Result<PagedResult<GetTicketSummaryResponse>>> Handle(GetTicketsQuery request, CancellationToken cancellationToken)
     {
-        var query = _context.Tickets.AsQueryable();
+        IQueryable<Ticket> query;
 
-        if (_currentUser.Role == UserRole.Customer.ToString())
+        if (_currentUser.IsInRole(UserRole.Customer))
         {
             query = _context.Tickets.Where(t => t.CreatedByUserId == _currentUser.UserId);
         }
-        else if (_currentUser.Role == UserRole.Agent.ToString())
+        else if (_currentUser.IsInRole(UserRole.Agent))
         {
             query = _context.Tickets.Where(t => t.AssigneeId == _currentUser.UserId);
         }

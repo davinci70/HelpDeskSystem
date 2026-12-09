@@ -1,7 +1,8 @@
-﻿namespace HelpDesk.API.Controllers;
+namespace HelpDesk.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize(Roles = "Admin")]
 public sealed class CategoriesController : ControllerBase
 {
     private readonly ISender _sender;
@@ -11,18 +12,12 @@ public sealed class CategoriesController : ControllerBase
         _sender = sender;
     }
 
-    [HttpGet("{id:int}")]
-    public IActionResult Get(int id)
-    {
-        return Ok();
-    }
-
     [HttpPost("")]
     public async Task<IActionResult> Create([FromBody] CreateCategoryRequest request, CancellationToken cancellationToken)
     {
         var result = await _sender.Send(request.Adapt<CreateCategoryCommand>(), cancellationToken);
 
-        return result.IsSuccess ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value) : result.ToProblem();
+        return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : result.ToProblem();
     }
 
     [HttpDelete("{id}")]

@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.API.Controllers;
+namespace HelpDesk.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -7,10 +7,10 @@ public class TicketsController(ISender sender) : ControllerBase
 {
     private readonly ISender _sender = sender;
 
-    [HttpGet("{Id}")]
-    public async Task<IActionResult> Get([FromRoute] int Id, CancellationToken cancellationToken)
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Get([FromRoute] int id, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new GetTicketByIdQuery(Id), cancellationToken);
+        var result = await _sender.Send(new GetTicketByIdQuery(id), cancellationToken);
 
         return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
@@ -29,73 +29,78 @@ public class TicketsController(ISender sender) : ControllerBase
         return result.IsSuccess ? CreatedAtAction(nameof(Get), new { id = result.Value.Id }, result.Value) : result.ToProblem();
     }
 
-    [HttpPut("{Id}")]
-    public async Task<IActionResult> Update([FromRoute] int Id, [FromBody] UpdateTicketRequest request, CancellationToken cancellationToken)
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update([FromRoute] int id, [FromBody] UpdateTicketRequest request, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(request.Adapt<UpdateTicketCommand>() with { Id = Id }, cancellationToken);
+        var result = await _sender.Send(request.Adapt<UpdateTicketCommand>() with { Id = id }, cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
-    [HttpPost("{Id}/assign")]
-    public async Task<IActionResult> Assign([FromRoute] int Id, [FromBody] AssignTicketRequest request, CancellationToken cancellationToken)
+    [Authorize(Roles = "Admin,Agent")]
+    [HttpPost("{id:int}/assign")]
+    public async Task<IActionResult> Assign([FromRoute] int id, [FromBody] AssignTicketRequest request, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(request.Adapt<AssignTicketCommand>() with { TicketId = Id }, cancellationToken);
+        var result = await _sender.Send(request.Adapt<AssignTicketCommand>() with { TicketId = id }, cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
-    [HttpPost("{Id}/startProgress")]
-    public async Task<IActionResult> StartProgress([FromRoute] int Id, CancellationToken cancellationToken)
+    [Authorize(Roles = "Admin,Agent")]
+    [HttpPost("{id:int}/startProgress")]
+    public async Task<IActionResult> StartProgress([FromRoute] int id, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new StartTicketProcessCommand(Id), cancellationToken);
+        var result = await _sender.Send(new StartTicketProcessCommand(id), cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
     
-    [HttpPost("{Id}/resolve")]
-    public async Task<IActionResult> Resolve([FromRoute] int Id, CancellationToken cancellationToken)
+    [Authorize(Roles = "Admin,Agent")]
+    [HttpPost("{id:int}/resolve")]
+    public async Task<IActionResult> Resolve([FromRoute] int id, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new ResolveTicketCommand(Id), cancellationToken);
+        var result = await _sender.Send(new ResolveTicketCommand(id), cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
     
-    [HttpPost("{Id}/close")]
-    public async Task<IActionResult> Close([FromRoute] int Id, CancellationToken cancellationToken)
+    [Authorize(Roles = "Admin,Agent")]
+    [HttpPost("{id:int}/close")]
+    public async Task<IActionResult> Close([FromRoute] int id, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new CloseTicketCommand(Id), cancellationToken);
+        var result = await _sender.Send(new CloseTicketCommand(id), cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
     
-    [HttpPost("{Id}/reopen")]
-    public async Task<IActionResult> Reopen([FromRoute] int Id, CancellationToken cancellationToken)
+    [Authorize(Roles = "Admin,Agent")]
+    [HttpPost("{id:int}/reopen")]
+    public async Task<IActionResult> Reopen([FromRoute] int id, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new ReopenTicketCommand(Id), cancellationToken);
+        var result = await _sender.Send(new ReopenTicketCommand(id), cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
-    [HttpPost("{Id}/comments")]
-    public async Task<IActionResult> AddComment([FromRoute] int Id, [FromBody] CreateTicketCommentRequest request, CancellationToken cancellationToken)
+    [HttpPost("{id:int}/comments")]
+    public async Task<IActionResult> AddComment([FromRoute] int id, [FromBody] CreateTicketCommentRequest request, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(request.Adapt<CreateTicketCommentCommand>() with { TicketId = Id }, cancellationToken);
+        var result = await _sender.Send(request.Adapt<CreateTicketCommentCommand>() with { TicketId = id }, cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : result.ToProblem();
     }
 
-    [HttpGet("{Id}/comments")]
-    public async Task<IActionResult> GetComments([FromRoute] int Id, [FromQuery] GetTicketCommentsQuery request, CancellationToken cancellationToken)
+    [HttpGet("{id:int}/comments")]
+    public async Task<IActionResult> GetComments([FromRoute] int id, [FromQuery] GetTicketCommentsQuery request, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(request with { TicketId = Id}, cancellationToken);
+        var result = await _sender.Send(request with { TicketId = id }, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
-    [HttpPatch("{TicketId}/comments/{CommentId}")]
-    public async Task<IActionResult> UpdateComment([FromRoute] int TicketId, [FromRoute] int CommentId, [FromBody] UpdateTicketCommentRequest request, CancellationToken cancellationToken)
+    [HttpPatch("{ticketId:int}/comments/{commentId:int}")]
+    public async Task<IActionResult> UpdateComment([FromRoute] int ticketId, [FromRoute] int commentId, [FromBody] UpdateTicketCommentRequest request, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(request.Adapt<UpdateTicketCommentCommand>() with { TicketId = TicketId, CommentId = CommentId }, cancellationToken);
+        var result = await _sender.Send(request.Adapt<UpdateTicketCommentCommand>() with { TicketId = ticketId, CommentId = commentId }, cancellationToken);
         return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
-    [HttpDelete("{TicketId}/comments/{CommentId}")]
-    public async Task<IActionResult> DeleteComment([FromRoute] int TicketId, [FromRoute] int CommentId, CancellationToken cancellationToken)
+    [HttpDelete("{ticketId:int}/comments/{commentId:int}")]
+    public async Task<IActionResult> DeleteComment([FromRoute] int ticketId, [FromRoute] int commentId, CancellationToken cancellationToken)
     {
-        var result = await _sender.Send(new DeleteTicketCommentCommand(TicketId, CommentId), cancellationToken);
+        var result = await _sender.Send(new DeleteTicketCommentCommand(ticketId, commentId), cancellationToken);
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 }
