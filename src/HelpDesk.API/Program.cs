@@ -1,4 +1,5 @@
 using HelpDesk.API.DependencyInjection;
+using Scalar.AspNetCore;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Infrastructure.Notifications;
 
@@ -14,7 +15,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-builder.Services.AddDepenencies();
+builder.Services.AddDependencies();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -33,19 +34,23 @@ using (var scope = app.Services.CreateScope())
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 
 app.UseSerilogRequestLogging();
 
 app.UseExceptionHandler();
 
-app.UseHttpsRedirection();
+// HTTPS is terminated by the host or the reverse proxy in front of the API.
+// Redirecting here only produces a warning when the API runs over plain HTTP in Docker.
 
 app.UseAuthentication();
 
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
 
