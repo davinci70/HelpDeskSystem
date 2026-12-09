@@ -1,4 +1,6 @@
 using HelpDesk.API.DependencyInjection;
+using HelpDesk.Application.Common.Interfaces;
+using HelpDesk.Infrastructure.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,15 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    if (scope.ServiceProvider.GetRequiredService<INotificationSender>() is NullNotificationSender)
+    {
+        app.Logger.LogWarning(
+            "Firebase credentials were not found. Push notifications are disabled and the API runs without them.");
+    }
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
