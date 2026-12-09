@@ -42,9 +42,7 @@ public sealed class TicketComment : Entity
         if (DeletedAtUtc.HasValue)
             throw new InvalidOperationException("Cannot update a deleted comment.");
 
-        if (Ticket.Status == TicketStatus.Closed)
-            throw new InvalidOperationException("Cannot update a comment on a closed ticket.");
-
+        // Whether the ticket is closed is the ticket's rule, enforced by Ticket.UpdateComment.
         Content = NormalizeContent(content);
         UpdatedAtUtc = DateTime.UtcNow;
     }
@@ -59,9 +57,7 @@ public sealed class TicketComment : Entity
                 "User ID must be greater than zero.",
                 nameof(deletedByUserId));
 
-        if (Ticket.Status == TicketStatus.Closed)
-            throw new InvalidOperationException("Cannot delete a comment on a closed ticket.");
-
+        // Whether the ticket is closed is the ticket's rule, enforced by Ticket.DeleteComment.
         DeletedAtUtc = DateTime.UtcNow;
         DeletedByUserId = deletedByUserId;
     }

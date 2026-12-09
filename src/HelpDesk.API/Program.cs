@@ -1,4 +1,6 @@
 ﻿using HelpDesk.API.DependencyInjection;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Infrastructure.Notifications;
@@ -20,7 +22,31 @@ builder.Host.UseSerilog((context, services, configuration) =>
     configuration.ReadFrom.Configuration(context.Configuration);
 });
 
-builder.Services.AddOpenApi();
+// The document declares the bearer scheme the API actually uses, so a client generated from it,
+// and the Scalar UI, can authenticate instead of only calling the anonymous endpoints.
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer((document, _, _) =>
+    {
+        document.Components ??= new OpenApiComponents();
+        document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        document.Components.SecuritySchemes["Bearer"] = new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "The access token returned by POST /api/auth/login."
+        };
+
+        document.Security ??= new List<OpenApiSecurityRequirement>();
+        document.Security.Add(new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+        });
+
+        return Task.CompletedTask;
+    });
+});
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -52,7 +78,11 @@ var exposeApiDocs = app.Environment.IsDevelopment()
 if (exposeApiDocs)
 {
     app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapScalarApiReference(options =>
+    {
+        options.AddPreferredSecuritySchemes("Bearer");
+        options.EnablePersistentAuthentication();
+    });
 }
 
 app.UseSerilogRequestLogging();
@@ -68,7 +98,9 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+// The root used to answer with an empty 404, and it is the URL in the repository's Website field.
+app.MapGet("/", () => Results.Redirect(exposeApiDocs ? "/scalar/v1" : "/health"));
+
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.Run();
-

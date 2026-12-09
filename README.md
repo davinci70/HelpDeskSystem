@@ -8,7 +8,7 @@ A REST backend for an internal help desk, built with ASP.NET Core 10, EF Core an
 
 ## Live demo
 
-Running on MonsterASP.NET: **https://helpdesksystem.runasp.net**, with the Scalar UI at [/scalar/v1](https://helpdesksystem.runasp.net/scalar/v1).
+Running on MonsterASP.NET: **https://helpdesksystem.runasp.net**. That URL opens the Scalar UI (it is also served at [/scalar/v1](https://helpdesksystem.runasp.net/scalar/v1)), so the whole API can be called from the browser: sign in through `POST /api/auth/login`, paste the token into Scalar's Authentication panel, and the ticket endpoints open up. Health lives at [/health](https://helpdesksystem.runasp.net/health).
 
 Sign in with any seeded account, password `Passw0rd!`:
 
@@ -17,6 +17,7 @@ Sign in with any seeded account, password `Passw0rd!`:
 | Admin | admin@helpdesk.demo | every ticket |
 | Agent | agent@helpdesk.demo | tickets assigned to them |
 | Customer | customer@helpdesk.demo | tickets they created |
+| Customer 2 | customer2@helpdesk.demo | tickets they created, a different set |
 
 The demo sits on a free tier that stops after 3 hours without traffic and wakes on the next request, so the first load after a quiet spell can take 20-30 seconds.
 
@@ -26,7 +27,7 @@ The demo sits on a free tier that stops after 3 hours without traffic and wakes 
 - **Tickets** - create, update, assign, start, resolve, close and reopen. The status lifecycle is explicit (`Open → InProgress → Resolved → Closed`, plus reopen), and an illegal transition is refused with a typed error instead of a silent write.
 - **Visibility** - a customer sees only the tickets they created, an agent only the ones assigned to them, an admin everything. That rule lives in one place in the query handler.
 - **Comments** - per ticket, with an internal flag, edit and soft delete. A comment cannot be added to, or edited on, a closed ticket.
-- **History** - every transition and comment event is recorded as a `TicketHistory` row, so a ticket can be read as a timeline.
+- **History** - every transition and comment event is recorded as a `TicketHistory` row and served from `GET /api/tickets/{id}/history`, so a ticket can be read as a timeline.
 - **Notifications** - Firebase push to the devices a user registered. If no Google credentials are present the API still starts and simply skips notifications.
 - **Listing** - filtering by status, priority and category, free-text search, whitelisted sorting, and pagination clamped to 100 per page.
 
@@ -111,7 +112,7 @@ The API listens on <http://localhost:8080> and SQL Server on 1433. The compose f
 
 ### Demo data
 
-A fresh database has no categories and no admin account, and promoting a user by hand is no way to look at the API. Turn on `Database:SeedDemoData` and an empty database is filled on startup with three users, three categories and three tickets (one open, one in progress with a comment, one resolved):
+A fresh database has no categories and no admin account, and promoting a user by hand is no way to look at the API. Turn on `Database:SeedDemoData` and an empty database is filled on startup with an admin, an agent, two customers, three categories and four tickets (one in progress with a comment, one resolved, two open), split across the two customers so the visibility rule shows up straight away:
 
 ```bash
 dotnet user-secrets set "Database:SeedDemoData" "true" --project src/HelpDesk.API
@@ -123,6 +124,7 @@ dotnet run --project src/HelpDesk.API
 | Admin | `admin@helpdesk.demo` | `Passw0rd!` |
 | Agent | `agent@helpdesk.demo` | `Passw0rd!` |
 | Customer | `customer@helpdesk.demo` | `Passw0rd!` |
+| Customer 2 | `customer2@helpdesk.demo` | `Passw0rd!` |
 
 The seed is off by default, and it skips itself when the `Users` table already has rows, so it cannot write into a database that holds real accounts. These are demo credentials for a throwaway database, not something to reuse.
 
@@ -167,6 +169,7 @@ Free-plan limits worth knowing: 256 MB of memory, the site stops after 3 hours w
 | Tickets | `GET /api/tickets`, `GET /api/tickets/{id}`, `POST /api/tickets`, `PUT /api/tickets/{id}` | Any signed-in user, scoped by role |
 | Ticket workflow | `POST /api/tickets/{id}/assign`, `/startProgress`, `/resolve`, `/close`, `/reopen` | Agent or Admin |
 | Comments | `GET` and `POST /api/tickets/{id}/comments`, `PATCH` and `DELETE /api/tickets/{ticketId}/comments/{commentId}` | Any signed-in user |
+| History | `GET /api/tickets/{id}/history` | Any signed-in user, scoped by role |
 | Categories | `POST /api/categories`, `DELETE /api/categories/{id}` | Admin |
 | Devices | `POST /api/notificationdevices` | Any signed-in user |
 | Health | `GET /health` | Anonymous |
@@ -177,7 +180,7 @@ Free-plan limits worth knowing: 256 MB of memory, the site stops after 3 hours w
 dotnet test
 ```
 
-86 tests: 65 on the domain model (invariants, transitions, comment rules, history) and 21 on the command handlers (not found, wrong status, wrong assignee, happy paths). The handler tests run against the real EF model on the in-memory provider.
+142 tests: 116 on the domain model (invariants, the status transitions, the comment rules, history and users) and 26 on the application layer (21 on the command handlers and 5 on the ticket history query). The handler tests run against the real EF model on the in-memory provider.
 
 ## Roadmap
 

@@ -27,39 +27,49 @@ public static class DemoDataSeeder
 
         var admin = User.Create("Dana Admin", "admin@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Admin);
         var agent = User.Create("Omar Agent", "agent@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Agent);
-        var customer = User.Create("Sara Customer", "customer@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Customer);
+        var sara = User.Create("Sara Customer", "customer@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Customer);
+        var youssef = User.Create("Youssef Customer", "customer2@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Customer);
 
         var hardware = Category.Create("Hardware");
         var billing = Category.Create("Billing");
         var accounts = Category.Create("Access and accounts");
 
-        db.Users.AddRange(admin, agent, customer);
+        db.Users.AddRange(admin, agent, sara, youssef);
         db.Categories.AddRange(hardware, billing, accounts);
 
         await db.SaveChangesAsync(cancellationToken);
 
+        // Two customers, so the visibility rule shows up in the demo: each customer sees only
+        // their own tickets, the agent sees the two assigned to them, the admin sees all four.
         var laptop = Ticket.Create(
             "Laptop will not boot after the latest update",
             "After installing the update the screen stays black. The power light is on and the fan spins up.",
             hardware.Id,
             TicketPriority.High,
-            customer.Id);
+            sara.Id);
 
         var invoice = Ticket.Create(
             "Duplicate invoice for October",
             "I was charged twice for the October plan. Both charges are on the same card, one day apart.",
             billing.Id,
             TicketPriority.Medium,
-            customer.Id);
+            sara.Id);
 
         var vpn = Ticket.Create(
             "VPN drops every few minutes",
             "The connection drops roughly every five minutes and reconnects on its own. It started on Monday.",
             accounts.Id,
             TicketPriority.Low,
-            customer.Id);
+            youssef.Id);
 
-        db.Tickets.AddRange(laptop, invoice, vpn);
+        var printer = Ticket.Create(
+            "Printer on the third floor is offline",
+            "The printer shows as offline for everyone on the third floor since this morning.",
+            hardware.Id,
+            TicketPriority.Medium,
+            youssef.Id);
+
+        db.Tickets.AddRange(laptop, invoice, vpn, printer);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -78,6 +88,6 @@ public static class DemoDataSeeder
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Demo data seeded: 3 users, 3 categories and 3 tickets. Sign in with admin@helpdesk.demo, agent@helpdesk.demo or customer@helpdesk.demo.");
+            "Demo data seeded: 4 users, 3 categories and 4 tickets. Sign in with admin@helpdesk.demo, agent@helpdesk.demo, customer@helpdesk.demo or customer2@helpdesk.demo.");
     }
 }

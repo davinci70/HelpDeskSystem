@@ -1,4 +1,4 @@
-namespace HelpDesk.API.Controllers;
+﻿namespace HelpDesk.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -81,6 +81,13 @@ public class TicketsController(ISender sender) : ControllerBase
     {
         var result = await _sender.Send(request.Adapt<CreateTicketCommentCommand>() with { TicketId = id }, cancellationToken);
         return result.IsSuccess ? StatusCode(StatusCodes.Status201Created, result.Value) : result.ToProblem();
+    }
+
+    [HttpGet("{id:int}/history")]
+    public async Task<IActionResult> GetHistory([FromRoute] int id, CancellationToken cancellationToken)
+    {
+        var result = await _sender.Send(new GetTicketHistoryQuery(id), cancellationToken);
+        return result.IsSuccess ? Ok(result.Value) : result.ToProblem();
     }
 
     [HttpGet("{id:int}/comments")]

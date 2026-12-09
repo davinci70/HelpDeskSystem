@@ -86,6 +86,12 @@ public sealed class Ticket : AggregateRoot
                 "The comment does not belong to this ticket.");
         }
 
+        // The ticket owns this rule, so a comment can never be edited on a closed ticket even when
+        // the comment is reached without its ticket loaded.
+        if (Status == TicketStatus.Closed)
+            throw new InvalidOperationException(
+                "Cannot update a comment on a closed ticket.");
+
         comment.UpdateContent(content);
 
         RaiseDomainEvent(new TicketCommentUpdatedDomainEvent(Id, comment.Id, actionByUserId));
@@ -98,6 +104,10 @@ public sealed class Ticket : AggregateRoot
             throw new InvalidOperationException(
                 "The comment does not belong to this ticket.");
         }
+
+        if (Status == TicketStatus.Closed)
+            throw new InvalidOperationException(
+                "Cannot delete a comment on a closed ticket.");
 
         comment.Delete(deletedByUserId);
 
