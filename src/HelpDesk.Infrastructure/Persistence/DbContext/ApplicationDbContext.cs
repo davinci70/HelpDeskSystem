@@ -1,10 +1,10 @@
 ﻿namespace HelpDesk.Infrastructure.Persistence.DbContext;
 
-public sealed class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IApplicationDbContext
+public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IApplicationDbContext
 {
     private readonly IDomainEventDispatcher _dispatcher;
 
-    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IDomainEventDispatcher dispatcher) : base(options)
+    public ApplicationDbContext(DbContextOptions options, IDomainEventDispatcher dispatcher) : base(options)
     {
         _dispatcher = dispatcher;
     }

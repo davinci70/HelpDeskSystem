@@ -1,4 +1,5 @@
-using HelpDesk.Infrastructure.Notifications;
+﻿using HelpDesk.Infrastructure.Notifications;
+using HelpDesk.Infrastructure.Persistence;
 
 namespace HelpDesk.Infrastructure.DependencyInjection;
 
@@ -7,12 +8,27 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection");
+        var provider = DatabaseProvider.Resolve(configuration, connectionString);
 
-        services.AddDbContext<ApplicationDbContext>(options =>
-            options.UseSqlServer(connectionString));
+        if (provider == DatabaseProvider.Postgres)
+        {
+            var postgresConnectionString =
+                DatabaseProvider.NormalizePostgresConnectionString(connectionString);
 
-        services.AddScoped<IApplicationDbContext>(provider => 
-            provider.GetRequiredService<ApplicationDbContext>());
+            services.AddDbContext<PostgresApplicationDbContext>(options =>
+                options.UseNpgsql(postgresConnectionString));
+
+            services.AddScoped<ApplicationDbContext>(serviceProvider =>
+                serviceProvider.GetRequiredService<PostgresApplicationDbContext>());
+        }
+        else
+        {
+            services.AddDbContext<ApplicationDbContext>(options =>
+                options.UseSqlServer(connectionString));
+        }
+
+        services.AddScoped<IApplicationDbContext>(serviceProvider =>
+            serviceProvider.GetRequiredService<ApplicationDbContext>());
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
 

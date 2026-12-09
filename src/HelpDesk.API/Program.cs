@@ -1,9 +1,19 @@
-using HelpDesk.API.DependencyInjection;
+﻿using HelpDesk.API.DependencyInjection;
 using Scalar.AspNetCore;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Infrastructure.Notifications;
+using HelpDesk.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Hosts such as Render hand the app the port to listen on through PORT.
+var port = Environment.GetEnvironmentVariable("PORT");
+
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
 
 builder.Host.UseSerilog((context, services, configuration) =>
 {
@@ -30,8 +40,16 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+if (!EF.IsDesignTime)
+{
+    await DatabaseInitializer.InitializeAsync(app.Services, app.Configuration, app.Logger);
+}
+
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+var exposeApiDocs = app.Environment.IsDevelopment()
+    || string.Equals(app.Configuration["Api:ExposeApiDocs"], "true", StringComparison.OrdinalIgnoreCase);
+
+if (exposeApiDocs)
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
