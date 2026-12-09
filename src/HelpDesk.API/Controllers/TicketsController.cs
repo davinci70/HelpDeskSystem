@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.API.Controllers;
+namespace HelpDesk.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
@@ -36,6 +36,7 @@ public class TicketsController(ISender sender) : ControllerBase
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
+    [Authorize(Roles = "Admin,Agent")]
     [HttpPost("{Id}/assign")]
     public async Task<IActionResult> Assign([FromRoute] int Id, [FromBody] AssignTicketRequest request, CancellationToken cancellationToken)
     {
@@ -43,6 +44,7 @@ public class TicketsController(ISender sender) : ControllerBase
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
 
+    [Authorize(Roles = "Admin,Agent")]
     [HttpPost("{Id}/startProgress")]
     public async Task<IActionResult> StartProgress([FromRoute] int Id, CancellationToken cancellationToken)
     {
@@ -50,6 +52,7 @@ public class TicketsController(ISender sender) : ControllerBase
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
     
+    [Authorize(Roles = "Admin,Agent")]
     [HttpPost("{Id}/resolve")]
     public async Task<IActionResult> Resolve([FromRoute] int Id, CancellationToken cancellationToken)
     {
@@ -57,6 +60,7 @@ public class TicketsController(ISender sender) : ControllerBase
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
     
+    [Authorize(Roles = "Admin,Agent")]
     [HttpPost("{Id}/close")]
     public async Task<IActionResult> Close([FromRoute] int Id, CancellationToken cancellationToken)
     {
@@ -64,6 +68,7 @@ public class TicketsController(ISender sender) : ControllerBase
         return result.IsSuccess ? NoContent() : result.ToProblem();
     }
     
+    [Authorize(Roles = "Admin,Agent")]
     [HttpPost("{Id}/reopen")]
     public async Task<IActionResult> Reopen([FromRoute] int Id, CancellationToken cancellationToken)
     {

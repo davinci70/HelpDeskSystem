@@ -1,9 +1,10 @@
-﻿using HelpDesk.Application.NotificationDevices.Commands.RegisterNotificationDevice;
+using HelpDesk.Application.NotificationDevices.Commands.RegisterNotificationDevice;
 
 namespace HelpDesk.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize]
 public class NotificationDevicesController(ISender sender) : ControllerBase
 {
     private readonly ISender _sender = sender;
