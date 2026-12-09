@@ -33,7 +33,7 @@ The demo sits on a free tier that stops after 3 hours without traffic and wakes 
 ## Architecture
 
 ```
-HTTP → Controller → MediatR handler → ApplicationDbContext (EF Core) → SQL Server or PostgreSQL
+HTTP → Controller → MediatR handler → ApplicationDbContext (EF Core) → SQL Server
                           ↘ Result / Error → RFC 7807 problem response
                           ↘ Domain events → notification handlers → Firebase
 ```
@@ -62,12 +62,12 @@ The Scalar UI, generated from the OpenAPI document at runtime:
 | | |
 |---|---|
 | Runtime | .NET 10, ASP.NET Core |
-| Data | EF Core 10 on SQL Server (default) or PostgreSQL, code-first migrations |
+| Data | EF Core 10 on SQL Server, code-first migrations |
 | Application | MediatR (CQRS), FluentValidation, Mapster |
 | Identity | JWT bearer, ASP.NET Core Identity password hasher |
 | Notifications | Firebase Admin SDK (optional) |
 | Logging | Serilog (console and rolling file) |
-| Docs | Microsoft OpenAPI plus a Scalar UI in development |
+| Docs | Microsoft OpenAPI plus a Scalar UI, switched on with `Api:ExposeApiDocs` |
 | Tests | xUnit, Moq, FluentAssertions, EF Core InMemory |
 
 ## Getting started
@@ -126,18 +126,6 @@ dotnet run --project src/HelpDesk.API
 
 The seed is off by default, and it skips itself when the `Users` table already has rows, so it cannot write into a database that holds real accounts. These are demo credentials for a throwaway database, not something to reuse.
 
-### Running on PostgreSQL
-
-`Database:Provider` picks the provider at startup and defaults to `SqlServer`, so the setup above is unchanged. Set it to `Postgres` and the API uses the second migration set in `src/HelpDesk.Infrastructure/Persistence/PostgresMigrations` instead:
-
-```bash
-dotnet user-secrets set "Database:Provider" "Postgres" --project src/HelpDesk.API
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Database=helpdesk;Username=postgres;Password=..." --project src/HelpDesk.API
-dotnet ef database update --context PostgresApplicationDbContext --project src/HelpDesk.Infrastructure --startup-project src/HelpDesk.API
-```
-
-A `postgres://user:password@host/database` URL works as well, which is the form managed hosts hand out. `Database:MigrateOnStartup=true` applies the migrations on boot instead of running `dotnet ef database update` by hand.
-
 ### Roles
 
 Registration creates a `Customer`. To try the agent and admin flows, either sign in with the seeded accounts above or promote a user after registering:
@@ -147,27 +135,29 @@ Registration creates a `Customer`. To try the agent and admin flows, either sign
 UPDATE Users SET Role = 3 WHERE Email = 'you@example.com';
 ```
 
-## Deploy to Render
+## Deployment
 
-`render.yaml` is a Render blueprint. It creates a free PostgreSQL database and a Docker web service, points the API at Postgres, generates the JWT signing key, and applies the migrations and the demo seed on the first boot. The only thing it needs from you is a Render account.
+The live demo above runs on [MonsterASP.NET](https://www.monsterasp.net/) on their free plan, with SQL Server.
 
-1. Create an account at [render.com](https://render.com) and connect GitHub when it asks.
-2. **New +** → **Blueprint**, choose the `HelpDeskSystem` repository, and accept the branch and the detected `render.yaml`.
-3. Press **Apply**. Render creates `helpdesk-db` and `helpdesk-api` and starts the first build.
-4. When the deploy is live, open `https://<service-name>.onrender.com/scalar/v1` for the Scalar UI and `/health` for the health check. Sign in with the demo accounts above.
+- **Site**: a free `*.runasp.net` subdomain, .NET 10 app pool, 256 MB memory, 5 GB disk.
+- **Database**: one free SQL Server database of 1 GB. Its local connection string is set on the site, so the app and the database talk inside their network.
+- **Deploy**: Git deploy against this repository. On the free plan it is manual: **Pull latest**, then **Build & publish**. The build runs `dotnet publish` on their server, so compiled output never goes into the repository.
+- **HTTPS**: one click in the panel. The Let's Encrypt certificate renews itself, and http is redirected to https.
 
-What the blueprint sets:
+The settings the site carries, as environment variables in the panel:
 
 | Key | Value | Why |
 |---|---|---|
-| `Database__Provider` | `Postgres` | The API switches from SQL Server to PostgreSQL |
-| `ConnectionStrings__DefaultConnection` | from `helpdesk-db` | Render injects the database URL |
-| `Database__MigrateOnStartup` | `true` | The PostgreSQL migrations are applied on boot |
+| `ASPNETCORE_ENVIRONMENT` | `Production` | No development-only behaviour |
+| `ConnectionStrings__DefaultConnection` | the database's local connection string | Where the data lives |
+| `Database__MigrateOnStartup` | `true` | EF Core migrations are applied on boot |
 | `Database__SeedDemoData` | `true` | Demo accounts and tickets on a fresh database |
-| `Api__ExposeApiDocs` | `true` | Scalar UI outside development |
-| `Jwt__SecretKey` | generated by Render | No signing key in the repository |
+| `Api__ExposeApiDocs` | `true` | Scalar UI and the OpenAPI document outside development |
+| `Jwt__SecretKey` | random 64 hex characters | Signing key, kept out of the repository |
+| `Jwt__Issuer`, `Jwt__Audience` | `HelpDesk.API`, `HelpDesk.Client` | Token validation |
+| `Jwt__ExpirationInMinutes` | `60` | Token lifetime |
 
-Free-plan caveats: the web service sleeps after 15 minutes of idle time, so the next request takes about a minute, and a free database is deleted after 30 days unless the plan is upgraded.
+Free-plan limits worth knowing: 256 MB of memory, the site stops after 3 hours without traffic and wakes on the next request, and every deploy is the two manual steps above.
 
 ## API overview
 
@@ -187,7 +177,7 @@ Free-plan caveats: the web service sleeps after 15 minutes of idle time, so the 
 dotnet test
 ```
 
-93 tests: 65 on the domain model (invariants, transitions, comment rules, history), 21 on the command handlers (not found, wrong status, wrong assignee, happy paths), and 7 on the provider switch and the PostgreSQL connection-string handling. The handler tests run against the real EF model on the in-memory provider.
+86 tests: 65 on the domain model (invariants, transitions, comment rules, history) and 21 on the command handlers (not found, wrong status, wrong assignee, happy paths). The handler tests run against the real EF model on the in-memory provider.
 
 ## Roadmap
 
