@@ -6,6 +6,20 @@ A REST backend for an internal help desk, built with ASP.NET Core 10, EF Core an
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
 ![license](https://img.shields.io/badge/license-MIT-blue)
 
+## Live demo
+
+Running on MonsterASP.NET: **https://helpdesksystem.runasp.net**, with the Scalar UI at [/scalar/v1](https://helpdesksystem.runasp.net/scalar/v1).
+
+Sign in with any seeded account, password `Passw0rd!`:
+
+| Account | Email | What it sees |
+|---|---|---|
+| Admin | admin@helpdesk.demo | every ticket |
+| Agent | agent@helpdesk.demo | tickets assigned to them |
+| Customer | customer@helpdesk.demo | tickets they created |
+
+The demo sits on a free tier that stops after 3 hours without traffic and wakes on the next request, so the first load after a quiet spell can take 20-30 seconds.
+
 ## What it does
 
 - **Accounts** - registration and login with JWT bearer tokens. Passwords are hashed with ASP.NET Core Identity's hasher, and the token carries the user id, name, email and role.
