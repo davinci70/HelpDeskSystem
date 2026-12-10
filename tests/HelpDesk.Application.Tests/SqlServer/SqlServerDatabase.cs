@@ -41,34 +41,6 @@ public sealed class SqlServerDatabase
 
         await context.Database.MigrateAsync();
 
-        // TEMPORARY DIAGNOSTIC
-        var tables = new List<string>();
-        var applied = new List<string>();
-        var pending = new List<string>();
-        try
-        {
-            await using var probe = new SqlConnection(builder.ConnectionString);
-            await probe.OpenAsync();
-            await using var cmd = probe.CreateCommand();
-            cmd.CommandText = "SELECT DB_NAME() AS db, (SELECT COUNT(*) FROM sys.tables) AS tables, (SELECT STRING_AGG(name, ',') FROM sys.tables) AS names";
-            await using var reader = await cmd.ExecuteReaderAsync();
-            await reader.ReadAsync();
-            tables.Add($"db={reader.GetString(0)}");
-            tables.Add($"tables={reader.GetInt32(1)}");
-            tables.Add(reader.IsDBNull(2) ? "names=(none)" : $"names={reader.GetString(2)}");
-        }
-        catch (Exception ex)
-        {
-            tables.Add($"probe failed: {ex.GetType().Name}: {ex.Message}");
-        }
-
-        applied.AddRange(await context.Database.GetAppliedMigrationsAsync());
-        pending.AddRange(await context.Database.GetPendingMigrationsAsync());
-
-        throw new InvalidOperationException(
-            $"DIAG {string.Join(" ", tables)} migrations={context.Database.GetMigrations().Count()} " +
-            $"applied={applied.Count} pending={pending.Count} " +
-            $"conn={builder.ConnectionString.Replace(builder.Password, "***")}");
 
         try
         {
