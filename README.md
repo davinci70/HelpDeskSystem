@@ -52,7 +52,7 @@ The Scalar UI, generated from the OpenAPI document at runtime. Every operation c
 | Application | `src/HelpDesk.Application/` | Commands, queries, validators, `Result`/`Error`, domain event handlers |
 | Domain | `src/HelpDesk.Domain/` | Entities, aggregates, enums, domain events, invariants |
 | Infrastructure | `src/HelpDesk.Infrastructure/` | EF Core context, configurations, migrations, JWT, password hashing, Firebase |
-| Tests | `tests/` | Domain unit tests and handler tests |
+| Tests | `tests/` | Domain unit tests, handler tests and SQL Server integration tests |
 
 **Conventions worth knowing**
 
