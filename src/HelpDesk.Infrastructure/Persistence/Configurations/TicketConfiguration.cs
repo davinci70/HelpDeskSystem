@@ -1,4 +1,4 @@
-﻿using HelpDesk.Domain.Entities.Tickets;
+using HelpDesk.Domain.Entities.Tickets;
 
 namespace HelpDesk.Infrastructure.Persistence.Configurations;
 
@@ -35,6 +35,13 @@ public sealed class TicketConfiguration : IEntityTypeConfiguration<Ticket>
             .WithMany()
             .HasForeignKey(x => x.AssigneeId)
             .OnDelete(DeleteBehavior.SetNull);
+
+        // The migration creates this one as NO ACTION, and SQL Server insists on that: deleting a
+        // user cannot cascade into tickets when TicketComments already cascades from Tickets.
+        builder.HasOne(x => x.CreatedByUser)
+            .WithMany()
+            .HasForeignKey(x => x.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(ticket => ticket.Comments)
             .WithOne(comment => comment.Ticket)

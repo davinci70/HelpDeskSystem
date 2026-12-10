@@ -34,7 +34,8 @@ public sealed class SqlServerDatabase
 
         await using var context = new TestApplicationDbContext(options);
 
-        await context.Database.EnsureCreatedAsync();
+        // Migrate, not EnsureCreated: the tests must run against the schema a deployment creates.
+        await context.Database.MigrateAsync();
 
         try
         {
