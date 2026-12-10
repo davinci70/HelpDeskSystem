@@ -1,11 +1,8 @@
-﻿namespace HelpDesk.Application.Errors;
+namespace HelpDesk.Application.Errors;
 
 
 public static class TicketErrors
 {
-    public static Error CategoryNotFound =
-        new( "Categories.NotFound", "The specified category does not exist.", StatusCodes.Status404NotFound);
-    
     public static Error TicketNotFound =
         new("Tickets.NotFound", "The ticket was not found", StatusCodes.Status404NotFound);
 

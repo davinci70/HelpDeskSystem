@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace HelpDesk.Application.Tickets.Commands.CreateTicket;
 
@@ -24,7 +24,7 @@ public sealed class CreateTicketCommandHandler(
         if (!categoryExists)
         {
             return Result.Failure<CreateTicketResponse>(
-                TicketErrors.CategoryNotFound);
+                CategoryErrors.CategoryNotFound);
         }
 
         var ticket = Ticket.Create(

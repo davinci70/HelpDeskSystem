@@ -1,4 +1,3 @@
-﻿using HelpDesk.Application.Common.Models;
 using HelpDesk.Domain.Entities.Tickets;
 
 namespace HelpDesk.Application.Common.Extensions;
@@ -69,31 +68,6 @@ public static class IQueryableExtensions
                     ? query.OrderByDescending(x => x.CreatedAtUtc)
                     : query.OrderBy(x => x.CreatedAtUtc)
         };
-    }
-
-    public static IQueryable<T> Paginate<T>(
-    this IQueryable<T> query,
-    int page,
-    int pageSize)
-    {
-        page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-
-        return query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize);
-    }
-
-    public static IQueryable<Ticket> ApplyFilter(
-    this IQueryable<Ticket> query,
-    TicketFilter filter)
-    {
-        return query
-            .FilterByStatus(filter.Status)
-            .FilterByPriority(filter.Priority)
-            .FilterByCategory(filter.CategoryId)
-            .Search(filter.Search)
-            .ApplySorting(filter.SortBy, filter.Descending);
     }
 
     public static async Task<PagedResult<T>> ToPagedResultAsync<T>(

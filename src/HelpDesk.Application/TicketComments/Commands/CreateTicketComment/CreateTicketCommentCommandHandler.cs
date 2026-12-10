@@ -14,6 +14,9 @@ public sealed class CreateTicketCommentCommandHandler(IApplicationDbContext cont
         if (ticket is null || !ticket.CanModify(_currentUserService))
             return Result.Failure<CreateTicketCommentResponse>(TicketErrors.TicketNotFound);
 
+        if (ticket.Status == TicketStatus.Closed)
+            return Result.Failure<CreateTicketCommentResponse>(TicketCommentErrors.CannotCommentOnClosedTicket);
+
         if (request.IsInternal && !IsUserAdminOrAgent())
             return Result.Failure<CreateTicketCommentResponse>(TicketCommentErrors.InternalCommentNotAllowed);
 

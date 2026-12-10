@@ -1,4 +1,4 @@
-﻿using HelpDesk.Application.Errors;
+using HelpDesk.Application.Errors;
 
 namespace HelpDesk.Application.Tickets.Commands.UpdateTicket;
 
@@ -25,7 +25,7 @@ public class UpdateTicketCommandHandler(IApplicationDbContext context, ICurrentU
         var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
 
         if (category is null)
-            return Result.Failure(TicketErrors.CategoryNotFound);
+            return Result.Failure(CategoryErrors.CategoryNotFound);
 
         ticket.Update(
             request.Title,

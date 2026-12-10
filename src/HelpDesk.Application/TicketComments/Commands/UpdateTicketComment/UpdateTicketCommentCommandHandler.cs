@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.Application.TicketComments.Commands.UpdateTicketComment;
+namespace HelpDesk.Application.TicketComments.Commands.UpdateTicketComment;
 
 public sealed class UpdateTicketCommentCommandHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     : IRequestHandler<UpdateTicketCommentCommand, Result<UpdateTicketCommentResponse>>
@@ -16,6 +16,9 @@ public sealed class UpdateTicketCommentCommandHandler(IApplicationDbContext cont
         // someone else's ticket exists.
         if (ticket is null || !ticket.CanModify(_currentUser))
             return Result.Failure<UpdateTicketCommentResponse>(TicketErrors.TicketNotFound);
+
+        if (ticket.Status == TicketStatus.Closed)
+            return Result.Failure<UpdateTicketCommentResponse>(TicketCommentErrors.CannotEditCommentOnClosedTicket);
 
         var comment = await _context.TicketComments
             .Include(c => c.Ticket)

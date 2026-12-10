@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Application.Errors;
 using HelpDesk.Application.Tests.Common;
@@ -40,7 +40,7 @@ public sealed class CreateTicketCommandHandlerTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be(TicketErrors.CategoryNotFound);
+        result.Error.Should().Be(CategoryErrors.CategoryNotFound);
 
         context.Tickets.Should().BeEmpty();
     }

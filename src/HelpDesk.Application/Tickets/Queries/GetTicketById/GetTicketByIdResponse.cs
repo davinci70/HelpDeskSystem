@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.Application.Tickets.Queries.GetTicketById;
+namespace HelpDesk.Application.Tickets.Queries.GetTicketById;
 
 public record GetTicketByIdResponse(
     int Id,
@@ -7,5 +7,7 @@ public record GetTicketByIdResponse(
     TicketPriority Priority,
     TicketStatus Status,
     DateTime CreatedAtUtc,
-    CategoryResponse Category
+    CategoryResponse Category,
+    int? AssigneeId,
+    string? AssigneeName
 );

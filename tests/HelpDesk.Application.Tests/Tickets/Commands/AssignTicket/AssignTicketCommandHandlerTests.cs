@@ -209,6 +209,37 @@ public sealed class AssignTicketCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnCannotAssignClosed_WhenAnAdminAssignsAClosedTicket()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        ticket.Assign(users.AgentId, actionByUserId: users.AdminId);
+        ticket.StartProgress(actionByUserId: users.AgentId);
+        ticket.Resolve(actionByUserId: users.AgentId);
+        ticket.Close(actionByUserId: users.AgentId);
+
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.AdminId, UserRole.Admin);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, users.SecondAgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.CannotAssignClosed);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.AssigneeId.Should().Be(users.AgentId);
+    }
+
+    [Fact]
     public async Task Handle_ShouldAssignTheTicket_WhenAnAgentClaimsAnUnassignedTicketForThemselves()
     {
         // Arrange

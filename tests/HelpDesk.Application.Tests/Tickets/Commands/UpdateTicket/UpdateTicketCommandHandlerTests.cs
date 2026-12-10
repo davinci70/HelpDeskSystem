@@ -220,7 +220,7 @@ public sealed class UpdateTicketCommandHandlerTests
 
         // Assert
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be(TicketErrors.CategoryNotFound);
+        result.Error.Should().Be(CategoryErrors.CategoryNotFound);
     }
 
     [Fact]

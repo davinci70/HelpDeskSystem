@@ -177,7 +177,7 @@ public sealed class TicketAccessRulesTests
     }
 
     [Fact]
-    public async Task CanClaim_ShouldBeTrue_ForAnAdminOnAClosedTicket()
+    public async Task CanClaim_ShouldBeFalse_ForAnAdminOnAClosedTicket()
     {
         // Arrange
         await using var context = CreateContext();
@@ -187,6 +187,22 @@ public sealed class TicketAccessRulesTests
 
         // Act
         var canClaim = closedTicket.CanClaim(CreateCurrentUser(seeded.AdminId, UserRole.Admin));
+
+        // Assert
+        canClaim.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CanClaim_ShouldBeTrue_ForAnAdminOnAnOpenTicket()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var seeded = await SeedAsync(context);
+
+        var assignedTicket = await context.Tickets.SingleAsync(t => t.Id == seeded.MineAssignedId);
+
+        // Act
+        var canClaim = assignedTicket.CanClaim(CreateCurrentUser(seeded.AdminId, UserRole.Admin));
 
         // Assert
         canClaim.Should().BeTrue();

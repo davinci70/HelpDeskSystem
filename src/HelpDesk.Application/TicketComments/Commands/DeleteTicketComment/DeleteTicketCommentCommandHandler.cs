@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.Application.TicketComments.Commands.DeleteTicketComment;
+namespace HelpDesk.Application.TicketComments.Commands.DeleteTicketComment;
 
 public class DeleteTicketCommentCommandHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     : IRequestHandler<DeleteTicketCommentCommand, Result>
@@ -16,6 +16,9 @@ public class DeleteTicketCommentCommandHandler(IApplicationDbContext context, IC
         // someone else's ticket exists.
         if (ticket is null || !ticket.CanModify(_currentUser))
             return Result.Failure(TicketErrors.TicketNotFound);
+
+        if (ticket.Status == TicketStatus.Closed)
+            return Result.Failure(TicketCommentErrors.CannotDeleteCommentOnClosedTicket);
 
         var comment = await _context.TicketComments
             .Include(c => c.Ticket)

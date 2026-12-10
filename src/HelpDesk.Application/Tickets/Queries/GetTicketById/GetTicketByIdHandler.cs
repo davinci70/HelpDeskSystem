@@ -1,4 +1,4 @@
-﻿using HelpDesk.Application.Errors;
+using HelpDesk.Application.Errors;
 
 namespace HelpDesk.Application.Tickets.Queries.GetTicketById;
 
@@ -12,6 +12,7 @@ public class GetTicketByIdHandler(IApplicationDbContext context, ICurrentUserSer
          var ticket = await _context.Tickets
             .AsNoTracking()
             .Include(t => t.Category)
+            .Include(t => t.Assignee)
             .FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
 
         if (ticket is null || !ticket.CanAccess(_currentUser))

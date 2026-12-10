@@ -1,0 +1,45 @@
+using HelpDesk.Application.Tests.Common;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace HelpDesk.Application.Tests.SqlServer;
+
+/// <summary>
+/// A throwaway SQL Server database for one test. The connection string comes from
+/// <c>HELPDESK_TEST_SQL</c> and only the database name is swapped, so the server can be a local
+/// container or the one the CI job starts.
+/// </summary>
+public sealed class SqlServerDatabase
+{
+    public static string? ConnectionString =>
+        Environment.GetEnvironmentVariable("HELPDESK_TEST_SQL");
+
+    public async Task UsingDatabaseAsync(Func<TestApplicationDbContext, Task> test)
+    {
+        if (string.IsNullOrWhiteSpace(ConnectionString))
+            throw new InvalidOperationException("HELPDESK_TEST_SQL is not set.");
+
+        var builder = new SqlConnectionStringBuilder(ConnectionString)
+        {
+            InitialCatalog = $"HelpDeskTests_{Guid.NewGuid():N}",
+            TrustServerCertificate = true
+        };
+
+        var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
+            .UseSqlServer(builder.ConnectionString)
+            .Options;
+
+        await using var context = new TestApplicationDbContext(options);
+
+        await context.Database.EnsureCreatedAsync();
+
+        try
+        {
+            await test(context);
+        }
+        finally
+        {
+            await context.Database.EnsureDeletedAsync();
+        }
+    }
+}

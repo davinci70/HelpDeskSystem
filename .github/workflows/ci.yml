@@ -8,6 +8,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    # The query tests run against a real SQL Server, because the in-memory provider cannot prove a
+    # LIKE, a paged count or an ORDER BY. Without this service they skip themselves.
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "HelpDesk_Test_Passw0rd"
+          MSSQL_PID: "Developer"
+        ports:
+          - 1433:1433
+
+    env:
+      HELPDESK_TEST_SQL: "Server=localhost,1433;Database=master;User Id=sa;Password=HelpDesk_Test_Passw0rd;TrustServerCertificate=True"
+
     steps:
       - uses: actions/checkout@v4
 
@@ -20,6 +35,22 @@ jobs:
 
       - name: Build
         run: dotnet build --no-restore --configuration Release
+
+      - name: Wait for SQL Server
+        run: |
+          container=$(docker ps -q --filter "ancestor=mcr.microsoft.com/mssql/server:2022-latest")
+          for attempt in $(seq 1 30); do
+            for sqlcmd in /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd; do
+              if docker exec "$container" "$sqlcmd" -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1; then
+                echo "SQL Server is ready."
+                exit 0
+              fi
+            done
+            echo "Waiting for SQL Server ($attempt/30)..."
+            sleep 5
+          done
+          echo "SQL Server did not become ready in time." >&2
+          exit 1
 
       - name: Test
         run: dotnet test --no-build --configuration Release --verbosity normal

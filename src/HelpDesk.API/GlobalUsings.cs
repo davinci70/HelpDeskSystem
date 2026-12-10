@@ -1,4 +1,4 @@
-﻿global using HelpDesk.Application.DependencyInjection;
+global using HelpDesk.Application.DependencyInjection;
 global using HelpDesk.Infrastructure.DependencyInjection;
 global using HelpDesk.Domain.Enums;
 global using HelpDesk.API.Contracts.Tickets;
@@ -29,3 +29,10 @@ global using HelpDesk.Application.Tickets.Queries.GetTicketHistory;
 global using HelpDesk.Application.TicketComments.Commands.CreateTicketComment;
 global using HelpDesk.Application.TicketComments.Commands.DeleteTicketComment;
 global using HelpDesk.Application.TicketComments.Commands.UpdateTicketComment;
+global using HelpDesk.Application.Authentication.Me;
+global using HelpDesk.Application.Categories.Queries.GetCategories;
+global using HelpDesk.Application.Categories.Commands.UpdateCategory;
+global using HelpDesk.Application.Users.Queries.GetUsers;
+global using HelpDesk.API.Contracts;
+global using HelpDesk.Application.Common.Models;
+global using HelpDesk.Domain.Entities.Users;

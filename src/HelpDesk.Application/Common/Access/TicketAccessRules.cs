@@ -58,16 +58,21 @@ public static class TicketAccessRules
     }
 
     /// <summary>
-    /// Tells whether the caller may take a ticket over: an agent only while it is unassigned and
-    /// not closed, an admin a ticket in any state.
+    /// Tells whether the caller may take a ticket over. A closed ticket is read-only for everyone,
+    /// so nobody assigns it: the way back is to reopen it and assign it afterwards. While a ticket
+    /// is open, an agent may take it only while it is unassigned, and an admin may hand it to any
+    /// agent. Reopening is deliberately not routed through this method.
     /// </summary>
     public static bool CanClaim(this Ticket ticket, ICurrentUserService currentUser)
     {
+        if (ticket.Status == TicketStatus.Closed)
+            return false;
+
         if (currentUser.IsInRole(UserRole.Admin))
             return true;
 
         if (currentUser.IsInRole(UserRole.Agent))
-            return ticket.AssigneeId is null && ticket.Status != TicketStatus.Closed;
+            return ticket.AssigneeId is null;
 
         return false;
     }

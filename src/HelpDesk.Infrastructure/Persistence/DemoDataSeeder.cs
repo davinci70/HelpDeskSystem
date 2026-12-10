@@ -41,9 +41,9 @@ public static class DemoDataSeeder
         await db.SaveChangesAsync(cancellationToken);
 
         // Two customers and two agents, so the visibility rule shows up in the demo: each customer
-        // sees only their own tickets, the first agent sees the two assigned to them plus the two
-        // still waiting in the queue, the second agent's ticket is invisible to the first agent but
-        // visible to the admin, and the admin sees all five.
+        // owns three tickets, each agent sees the two waiting in the queue plus the two assigned to
+        // them, the tickets of the second agent are invisible to the first agent but visible to the
+        // admin, and the admin sees all six.
         var laptop = Ticket.Create(
             "Laptop will not boot after the latest update",
             "After installing the update the screen stays black. The power light is on and the fan spins up.",
@@ -79,7 +79,15 @@ public static class DemoDataSeeder
             TicketPriority.Medium,
             youssef.Id);
 
-        db.Tickets.AddRange(laptop, invoice, vpn, printer, outlook);
+        // The third ticket of the first customer, so both customers own three.
+        var resetLink = Ticket.Create(
+            "Password reset link never arrives",
+            "I ask for a password reset and the email never turns up. I checked the spam folder and tried three times.",
+            accounts.Id,
+            TicketPriority.High,
+            sara.Id);
+
+        db.Tickets.AddRange(laptop, invoice, vpn, printer, outlook, resetLink);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -98,9 +106,16 @@ public static class DemoDataSeeder
         // Owned by the second agent, so the first agent never sees it and the admin still does.
         outlook.Assign(secondAgent.Id, admin.Id);
 
+        resetLink.Assign(secondAgent.Id, admin.Id);
+        resetLink.StartProgress(secondAgent.Id);
+        resetLink.AddComment(
+            "Reset links are being delivered again. I asked the mail team to check the relay as well.",
+            secondAgent.Id,
+            isInternal: true);
+
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Demo data seeded: 5 users, 3 categories and 5 tickets. Sign in with admin@helpdesk.demo, agent@helpdesk.demo, agent2@helpdesk.demo, customer@helpdesk.demo or customer2@helpdesk.demo.");
+            "Demo data seeded: 5 users, 3 categories and 6 tickets. Sign in with admin@helpdesk.demo, agent@helpdesk.demo, agent2@helpdesk.demo, customer@helpdesk.demo or customer2@helpdesk.demo.");
     }
 }
