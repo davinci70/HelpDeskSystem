@@ -22,7 +22,10 @@ public sealed class SqlServerDatabase
         var builder = new SqlConnectionStringBuilder(ConnectionString)
         {
             InitialCatalog = $"HelpDeskTests_{Guid.NewGuid():N}",
-            TrustServerCertificate = true
+            TrustServerCertificate = true,
+
+            // A pooled connection would still hold the database open when the test tries to drop it.
+            Pooling = false
         };
 
         var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
@@ -39,7 +42,14 @@ public sealed class SqlServerDatabase
         }
         finally
         {
-            await context.Database.EnsureDeletedAsync();
+            try
+            {
+                await context.Database.EnsureDeletedAsync();
+            }
+            catch (SqlException)
+            {
+                // A database left behind on a throwaway server must not fail a test that passed.
+            }
         }
     }
 }

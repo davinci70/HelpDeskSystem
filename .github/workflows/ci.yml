@@ -73,3 +73,11 @@ jobs:
             echo "The SQL Server tests did not all run. They skip themselves when HELPDESK_TEST_SQL is missing." >&2
             exit 1
           fi
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/*.trx'
+          if-no-files-found: ignore

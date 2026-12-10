@@ -24,14 +24,17 @@ public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixt
     {
         await database.UsingDatabaseAsync(async context =>
         {
+            var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
             var category = Category.Create("Hardware");
+
+            context.Users.Add(customer);
             context.Categories.Add(category);
             await context.SaveChangesAsync();
 
             context.Tickets.AddRange(
-                Ticket.Create("Printer is offline", "Third floor", category.Id, TicketPriority.Medium, createdByUserId: 1),
-                Ticket.Create("Queue is stuck", "The printer queue never drains", category.Id, TicketPriority.Low, createdByUserId: 1),
-                Ticket.Create("VPN drops", "Every few minutes", category.Id, TicketPriority.High, createdByUserId: 1));
+                Ticket.Create("Printer is offline", "Third floor", category.Id, TicketPriority.Medium, customer.Id),
+                Ticket.Create("Queue is stuck", "The printer queue never drains", category.Id, TicketPriority.Low, customer.Id),
+                Ticket.Create("VPN drops", "Every few minutes", category.Id, TicketPriority.High, customer.Id));
 
             await context.SaveChangesAsync();
 
@@ -52,7 +55,10 @@ public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixt
     {
         await database.UsingDatabaseAsync(async context =>
         {
+            var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
             var category = Category.Create("Hardware");
+
+            context.Users.Add(customer);
             context.Categories.Add(category);
             await context.SaveChangesAsync();
 
@@ -63,7 +69,7 @@ public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixt
                     "Body",
                     category.Id,
                     TicketPriority.Medium,
-                    createdByUserId: 1));
+                    customer.Id));
             }
 
             await context.SaveChangesAsync();
@@ -88,14 +94,17 @@ public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixt
     {
         await database.UsingDatabaseAsync(async context =>
         {
+            var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
             var category = Category.Create("Hardware");
+
+            context.Users.Add(customer);
             context.Categories.Add(category);
             await context.SaveChangesAsync();
 
             context.Tickets.AddRange(
-                Ticket.Create("Low one", "Body", category.Id, TicketPriority.Low, createdByUserId: 1),
-                Ticket.Create("Critical one", "Body", category.Id, TicketPriority.Critical, createdByUserId: 1),
-                Ticket.Create("High one", "Body", category.Id, TicketPriority.High, createdByUserId: 1));
+                Ticket.Create("Low one", "Body", category.Id, TicketPriority.Low, customer.Id),
+                Ticket.Create("Critical one", "Body", category.Id, TicketPriority.Critical, customer.Id),
+                Ticket.Create("High one", "Body", category.Id, TicketPriority.High, customer.Id));
 
             await context.SaveChangesAsync();
 
