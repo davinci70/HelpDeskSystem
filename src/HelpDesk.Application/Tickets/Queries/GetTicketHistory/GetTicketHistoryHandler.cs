@@ -10,7 +10,11 @@ public sealed class GetTicketHistoryHandler(IApplicationDbContext context, ICurr
         GetTicketHistoryQuery request,
         CancellationToken cancellationToken)
     {
-        if (!await UserHasAccessToTicket(request.TicketId, cancellationToken))
+        var ticket = await _context.Tickets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == request.TicketId, cancellationToken);
+
+        if (ticket is null || !ticket.CanAccess(_currentUser))
             return Result.Failure<IReadOnlyList<GetTicketHistoryResponse>>(TicketErrors.TicketNotFound);
 
         // The history is a timeline, so it is returned whole and in order rather than paged.
@@ -50,29 +54,5 @@ public sealed class GetTicketHistoryHandler(IApplicationDbContext context, ICurr
             .ToList();
 
         return Result.Success(history);
-    }
-
-    private async Task<bool> UserHasAccessToTicket(int ticketId, CancellationToken cancellationToken)
-    {
-        var ticket = await _context.Tickets
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
-
-        if (ticket is null)
-            return false;
-
-        return _currentUser.Role switch
-        {
-            nameof(UserRole.Admin)
-                => true,
-
-            nameof(UserRole.Customer)
-                => ticket.CreatedByUserId == _currentUser.UserId,
-
-            nameof(UserRole.Agent)
-                => true,
-
-            _ => false
-        };
     }
 }

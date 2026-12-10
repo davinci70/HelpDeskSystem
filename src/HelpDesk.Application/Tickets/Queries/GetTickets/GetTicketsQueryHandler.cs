@@ -1,4 +1,4 @@
-using HelpDesk.Application.Common.Extensions;
+﻿using HelpDesk.Application.Common.Extensions;
 
 namespace HelpDesk.Application.Tickets.Queries.GetTickets;
 
@@ -10,23 +10,9 @@ public sealed class GetTicketsQueryHandler(IApplicationDbContext context, ICurre
 
     public async Task<Result<PagedResult<GetTicketSummaryResponse>>> Handle(GetTicketsQuery request, CancellationToken cancellationToken)
     {
-        IQueryable<Ticket> query;
-
-        if (_currentUser.IsInRole(UserRole.Customer))
-        {
-            query = _context.Tickets.Where(t => t.CreatedByUserId == _currentUser.UserId);
-        }
-        else if (_currentUser.IsInRole(UserRole.Agent))
-        {
-            query = _context.Tickets.Where(t => t.AssigneeId == _currentUser.UserId);
-        }
-        else
-        {
-            query = _context.Tickets;
-        }
-
-        query = query 
+        var query = _context.Tickets
              .AsNoTracking()
+             .VisibleTo(_currentUser)
              .FilterByStatus(request.Status)
              .FilterByPriority(request.Priority)
              .FilterByCategory(request.CategoryId)

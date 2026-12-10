@@ -22,5 +22,7 @@ public enum TicketHistoryType
 
     PriorityChanged = 10,
 
-    CategoryChanged = 11
+    CategoryChanged = 11,
+
+    DetailsUpdated = 12
 }

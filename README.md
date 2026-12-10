@@ -25,9 +25,9 @@ The demo sits on a free tier that stops after 3 hours without traffic and wakes 
 
 - **Accounts** - registration and login with JWT bearer tokens. Passwords are hashed with ASP.NET Core Identity's hasher, and the token carries the user id, name, email and role.
 - **Tickets** - create, update, assign, start, resolve, close and reopen. The status lifecycle is explicit (`Open → InProgress → Resolved → Closed`, plus reopen), and an illegal transition is refused with a typed error instead of a silent write.
-- **Visibility** - a customer sees only the tickets they created, an agent only the ones assigned to them, an admin everything. That rule lives in one place in the query handler.
+- **Visibility** - a customer sees only the tickets they created, an agent only the ones assigned to them, an admin everything. That rule lives in one place, `TicketAccessRules`, and the list, the by-id read, the comments, the history and the update path all go through it, so a ticket you may not see is reported as not found rather than edited.
 - **Comments** - per ticket, with an internal flag, edit and soft delete. A comment cannot be added to, or edited on, a closed ticket.
-- **History** - every transition and comment event is recorded as a `TicketHistory` row and served from `GET /api/tickets/{id}/history`, so a ticket can be read as a timeline.
+- **History** - every transition, every edit and every comment event is recorded as a `TicketHistory` row and served from `GET /api/tickets/{id}/history`, so a ticket can be read as a timeline.
 - **Notifications** - Firebase push to the devices a user registered. If no Google credentials are present the API still starts and simply skips notifications.
 - **Listing** - filtering by status, priority and category, free-text search, whitelisted sorting, and pagination clamped to 100 per page.
 
@@ -80,13 +80,6 @@ git clone https://github.com/davinci70/HelpDeskSystem.git
 cd HelpDeskSystem
 ```
 
-The signing key is not in the repository. Supply it with user-secrets:
-
-```bash
-dotnet user-secrets init --project src/HelpDesk.API
-dotnet user-secrets set "Jwt:SecretKey" "<random string, at least 32 characters>" --project src/HelpDesk.API
-```
-
 Then create the database and run:
 
 ```bash
@@ -101,6 +94,17 @@ dotnet run --project src/HelpDesk.API
 
 `appsettings.Development.json` carries a development-only signing key and the LocalDB connection string, so a fresh clone runs without any setup beyond the database.
 
+### Production settings
+
+The production signing key is not in the repository. Supply it from the environment, or keep it on your machine with user-secrets:
+
+```bash
+dotnet user-secrets init --project src/HelpDesk.API
+dotnet user-secrets set "Jwt:SecretKey" "<random string, at least 32 characters>" --project src/HelpDesk.API
+```
+
+Every other setting the deployed site uses is listed under [Deployment](#deployment).
+
 ### Run everything with Docker
 
 ```bash
@@ -108,7 +112,7 @@ cp .env.example .env      # then edit the two values
 docker compose up --build
 ```
 
-The API listens on <http://localhost:8080> and SQL Server on 1433. The compose file has no Firebase credentials, so push notifications are off inside the container.
+The API listens on <http://localhost:8080> and SQL Server on 1433. The compose file has no Firebase credentials, so push notifications are off inside the container. It does set `Database__MigrateOnStartup=true`, so the schema is created on the first boot instead of the API coming up against an empty database.
 
 ### Demo data
 
@@ -180,7 +184,7 @@ Free-plan limits worth knowing: 256 MB of memory, the site stops after 3 hours w
 dotnet test
 ```
 
-142 tests: 116 on the domain model (invariants, the status transitions, the comment rules, history and users) and 26 on the application layer (21 on the command handlers and 5 on the ticket history query). The handler tests run against the real EF model on the in-memory provider.
+159 tests: 125 on the domain model (invariants, the status transitions, the edit rules, the comment rules, history and users) and 34 on the application layer (29 on the command handlers and 5 on the ticket history query). The handler tests run against the real EF model on the in-memory provider.
 
 ## Roadmap
 

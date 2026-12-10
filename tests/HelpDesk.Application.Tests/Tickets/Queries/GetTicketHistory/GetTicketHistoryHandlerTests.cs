@@ -79,7 +79,7 @@ public sealed class GetTicketHistoryHandlerTests
         await context.SaveChangesAsync();
 
         var created = TicketHistory.Created(ticket.Id, customer.Id);
-        var assigned = TicketHistory.Assigned(ticket.Id, agent.Id, agent.Id);
+        var assigned = TicketHistory.Assigned(ticket.Id, "Omar Agent", agent.Id);
 
         context.TicketHistories.Add(created);
         await context.SaveChangesAsync();
@@ -136,18 +136,53 @@ public sealed class GetTicketHistoryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnTicketNotFound_WhenAgentAsksForAnUnassignedTicket()
+    {
+        // Arrange
+        await using var context = CreateContext();
+
+        var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
+        var agent = User.Create("Omar Agent", "omar@test.com", "hashed-password", UserRole.Agent);
+
+        context.Users.AddRange(customer, agent);
+        await context.SaveChangesAsync();
+
+        var ticket = Ticket.Create("Test Ticket", "Test Description", 1, TicketPriority.Medium, customer.Id);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        context.TicketHistories.Add(TicketHistory.Created(ticket.Id, customer.Id));
+        await context.SaveChangesAsync();
+
+        var handler = new GetTicketHistoryHandler(
+            context,
+            CreateCurrentUserService(agent.Id, nameof(UserRole.Agent)).Object);
+
+        // Act
+        var result = await handler.Handle(new GetTicketHistoryQuery(ticket.Id), CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.TicketNotFound);
+    }
+
+    [Fact]
     public async Task Handle_ShouldExposeTheCommentLink_WhenTheEventCameFromAComment()
     {
         // Arrange
         await using var context = CreateContext();
 
+        var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
         var agent = User.Create("Omar Agent", "omar@test.com", "hashed-password", UserRole.Agent);
 
-        context.Users.Add(agent);
+        context.Users.AddRange(customer, agent);
         await context.SaveChangesAsync();
 
-        var ticket = Ticket.Create("Test Ticket", "Test Description", 1, TicketPriority.Medium, agent.Id);
+        var ticket = Ticket.Create("Test Ticket", "Test Description", 1, TicketPriority.Medium, customer.Id);
         context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        ticket.Assign(agent.Id, agent.Id);
         await context.SaveChangesAsync();
 
         context.TicketHistories.Add(TicketHistory.CommentAdded(ticket.Id, commentId: 42, agent.Id));

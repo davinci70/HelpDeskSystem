@@ -10,16 +10,25 @@ public sealed class TicketAssignedDomainEventHandler(IApplicationDbContext conte
 
     public async Task Handle(DomainEventNotification<TicketAssignedDomainEvent> notification, CancellationToken cancellationToken)
     {
+        var domainEvent = notification.DomainEvent;
+
+        // The history is read by people, so it carries the assignee's name rather than their id.
+        var assigneeName = await _context.Users
+            .AsNoTracking()
+            .Where(u => u.Id == domainEvent.UserId)
+            .Select(u => u.FullName)
+            .FirstOrDefaultAsync(cancellationToken);
+
         _context.TicketHistories.Add(
             TicketHistory.Assigned(
-                notification.DomainEvent.TicketId,
-                notification.DomainEvent.UserId,
-                notification.DomainEvent.ActionByUserId));
+                domainEvent.TicketId,
+                assigneeName ?? $"user #{domainEvent.UserId}",
+                domainEvent.ActionByUserId));
 
         await _notificationService.SendToUserAsync(
-            notification.DomainEvent.UserId,
+            domainEvent.UserId,
             "Ticket Assigned",
-            $"Ticket #{notification.DomainEvent.TicketId} has been assigned to you.",
+            $"Ticket #{domainEvent.TicketId} has been assigned to you.",
             cancellationToken);
     }
 }

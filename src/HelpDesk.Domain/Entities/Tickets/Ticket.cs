@@ -134,6 +134,55 @@ public sealed class Ticket : AggregateRoot
         return ticket;
     }
 
+    /// <summary>
+    /// Edits the fields a user can change. Every change is raised as a domain event so the ticket
+    /// history records it, which is what makes the history a timeline of edits as well as states.
+    /// </summary>
+    public void Update(
+        string title,
+        string description,
+        TicketPriority priority,
+        int categoryId,
+        int? actionByUserId)
+    {
+        if (categoryId <= 0)
+        {
+            throw new ArgumentException(
+                "Category ID must be greater than zero.",
+                nameof(categoryId));
+        }
+
+        ValidateOptionalUserId(actionByUserId, nameof(actionByUserId));
+
+        var detailsChanged =
+            !string.Equals(Title, title?.Trim(), StringComparison.Ordinal)
+            || !string.Equals(Description, description?.Trim(), StringComparison.Ordinal);
+
+        SetTitle(title);
+        SetDescription(description);
+
+        if (detailsChanged)
+            RaiseDomainEvent(new TicketDetailsUpdatedDomainEvent(Id, actionByUserId));
+
+        if (Priority != priority)
+        {
+            var previousPriority = Priority;
+
+            Priority = priority;
+
+            RaiseDomainEvent(new TicketPriorityChangedDomainEvent(Id, previousPriority, priority, actionByUserId));
+        }
+
+        if (CategoryId != categoryId)
+        {
+            var previousCategoryId = CategoryId;
+
+            CategoryId = categoryId;
+
+            RaiseDomainEvent(new TicketCategoryChangedDomainEvent(Id, previousCategoryId, categoryId, actionByUserId));
+        }
+    }
+
     public void Assign(int userId, int? actionByUserId)
     {
         if (userId <= 0)

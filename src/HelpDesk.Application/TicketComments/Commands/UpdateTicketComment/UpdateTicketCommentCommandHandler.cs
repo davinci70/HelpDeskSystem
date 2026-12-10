@@ -8,7 +8,11 @@ public sealed class UpdateTicketCommentCommandHandler(IApplicationDbContext cont
 
     public async Task<Result<UpdateTicketCommentResponse>> Handle(UpdateTicketCommentCommand request, CancellationToken cancellationToken)
     {
-        if (!await UserHasAccessToTicket(request.TicketId, cancellationToken))
+        var ticket = await _context.Tickets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == request.TicketId, cancellationToken);
+
+        if (ticket is null || !ticket.CanAccess(_currentUser))
             return Result.Failure<UpdateTicketCommentResponse>(TicketErrors.TicketNotFound);
 
         var comment = await _context.TicketComments
@@ -34,30 +38,6 @@ public sealed class UpdateTicketCommentCommandHandler(IApplicationDbContext cont
                 comment.CreatedAtUtc,
                 comment.UpdatedAtUtc)
             );
-    }
-
-    private async Task<bool> UserHasAccessToTicket(int ticketId, CancellationToken cancellationToken)
-    {
-        var ticket = await _context.Tickets
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
-
-        if (ticket is null)
-            return false;
-
-        return _currentUser.Role switch
-        {
-            nameof(UserRole.Admin)
-                => true,
-
-            nameof(UserRole.Customer)
-                => ticket.CreatedByUserId == _currentUser.UserId,
-
-            nameof(UserRole.Agent)
-                => true,
-
-            _ => false
-        };
     }
 
     private bool UserCanEditComment(TicketComment comment)

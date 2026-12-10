@@ -1,4 +1,4 @@
-using HelpDesk.Application.Errors;
+﻿using HelpDesk.Application.Errors;
 
 namespace HelpDesk.Application.Tickets.Queries.GetTicketById;
 
@@ -14,11 +14,7 @@ public class GetTicketByIdHandler(IApplicationDbContext context, ICurrentUserSer
             .Include(t => t.Category)
             .FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
 
-        if (ticket is null)
-            return Result.Failure<GetTicketByIdResponse>(TicketErrors.TicketNotFound);
-
-        // A customer may only read tickets they created.
-        if (_currentUser.IsInRole(UserRole.Customer) && ticket.CreatedByUserId != _currentUser.UserId)
+        if (ticket is null || !ticket.CanAccess(_currentUser))
             return Result.Failure<GetTicketByIdResponse>(TicketErrors.TicketNotFound);
 
         return Result.Success(ticket.Adapt<GetTicketByIdResponse>());

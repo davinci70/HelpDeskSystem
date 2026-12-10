@@ -13,6 +13,7 @@ services:
       Jwt__SecretKey: "${JWT_SECRET_KEY}"
       Jwt__Issuer: "HelpDesk.API"
       Jwt__Audience: "HelpDesk.Client"
+      Database__MigrateOnStartup: "true"
     depends_on:
       sqlserver:
         condition: service_healthy

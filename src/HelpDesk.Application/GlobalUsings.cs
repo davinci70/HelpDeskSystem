@@ -24,3 +24,4 @@ global using HelpDesk.Application.Common.Interfaces;
 global using HelpDesk.Domain.Entities.Notifications;
 global using HelpDesk.Application.Notifications;
 global using HelpDesk.Application.Common.Extensions;
+global using HelpDesk.Application.Common.Access;

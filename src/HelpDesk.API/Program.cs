@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Hosts such as Render hand the app the port to listen on through PORT.
+// Container hosts and PaaS platforms hand the app the port to listen on through PORT.
 var port = Environment.GetEnvironmentVariable("PORT");
 
 if (!string.IsNullOrWhiteSpace(port))

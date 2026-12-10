@@ -46,15 +46,57 @@ public sealed class TicketHistoryTests
         // Act
         var history = TicketHistory.Assigned(
             TicketId,
-            30,
+            "Omar Agent",
             ActionByUserId);
 
         // Assert
         history.TicketId.Should().Be(TicketId);
         history.Type.Should().Be(TicketHistoryType.Assigned);
         history.Description.Should().Be(
-            "Assigned to user with Id = 30.");
+            "Assigned to Omar Agent.");
         history.ActionByUserId.Should().Be(ActionByUserId);
+    }
+
+    [Fact]
+    public void DetailsUpdated_ShouldCreateCorrectHistory()
+    {
+        // Act
+        var history = TicketHistory.DetailsUpdated(TicketId, ActionByUserId);
+
+        // Assert
+        history.Type.Should().Be(TicketHistoryType.DetailsUpdated);
+        history.Description.Should().Be("Title or description updated.");
+        history.ActionByUserId.Should().Be(ActionByUserId);
+    }
+
+    [Fact]
+    public void PriorityChanged_ShouldNameBothPriorities()
+    {
+        // Act
+        var history = TicketHistory.PriorityChanged(
+            TicketId,
+            TicketPriority.Low,
+            TicketPriority.High,
+            ActionByUserId);
+
+        // Assert
+        history.Type.Should().Be(TicketHistoryType.PriorityChanged);
+        history.Description.Should().Be("Priority changed from Low to High.");
+    }
+
+    [Fact]
+    public void CategoryChanged_ShouldNameBothCategories()
+    {
+        // Act
+        var history = TicketHistory.CategoryChanged(
+            TicketId,
+            "Hardware",
+            "Billing",
+            ActionByUserId);
+
+        // Assert
+        history.Type.Should().Be(TicketHistoryType.CategoryChanged);
+        history.Description.Should().Be("Category changed from Hardware to Billing.");
     }
 
     [Fact]

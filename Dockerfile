@@ -19,7 +19,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 
 WORKDIR /app
 
-# Render and most container hosts inject PORT; the API listens on it when it is set.
+# Container hosts and PaaS platforms inject PORT; the API listens on it when it is set.
 ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 

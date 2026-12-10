@@ -8,7 +8,11 @@ public sealed class GetTicketCommentsQueryHandler(IApplicationDbContext context,
 
     public async Task<Result<PagedResult<GetTicketCommentsResponse>>> Handle(GetTicketCommentsQuery request, CancellationToken cancellationToken)
     {
-        if (!await UserHasAccessToTicket(request.TicketId, cancellationToken))
+        var ticket = await _context.Tickets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == request.TicketId, cancellationToken);
+
+        if (ticket is null || !ticket.CanAccess(_currentUser))
             return Result.Failure<PagedResult<GetTicketCommentsResponse>>(TicketErrors.TicketNotFound);
 
         var query = _context.TicketComments
@@ -40,29 +44,5 @@ public sealed class GetTicketCommentsQueryHandler(IApplicationDbContext context,
             query = query.Where(t => !t.IsInternal);
         
         return query;
-    }
-
-    private async Task<bool> UserHasAccessToTicket(int ticketId, CancellationToken cancellationToken)
-    {
-        var ticket = await _context.Tickets
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == ticketId, cancellationToken);
-
-        if (ticket is null)
-            return false;
-
-        return _currentUser.Role switch
-        {
-            nameof(UserRole.Admin)
-                => true,
-
-            nameof(UserRole.Customer)
-                => ticket.CreatedByUserId == _currentUser.UserId,
-
-            nameof(UserRole.Agent)
-                => true,
-
-            _ => false
-        };
     }
 }

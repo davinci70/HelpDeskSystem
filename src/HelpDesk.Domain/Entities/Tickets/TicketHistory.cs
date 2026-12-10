@@ -69,13 +69,50 @@ public sealed class TicketHistory : Entity
 
     public static TicketHistory Assigned(
         int ticketId,
-        int userId,
+        string assigneeName,
         int? actionByUserId)
     {
         return new TicketHistory(
             ticketId,
             TicketHistoryType.Assigned,
-            $"Assigned to user with Id = {userId}.",
+            $"Assigned to {assigneeName}.",
+            actionByUserId);
+    }
+
+    public static TicketHistory DetailsUpdated(
+        int ticketId,
+        int? actionByUserId)
+    {
+        return new TicketHistory(
+            ticketId,
+            TicketHistoryType.DetailsUpdated,
+            "Title or description updated.",
+            actionByUserId);
+    }
+
+    public static TicketHistory PriorityChanged(
+        int ticketId,
+        TicketPriority previousPriority,
+        TicketPriority currentPriority,
+        int? actionByUserId)
+    {
+        return new TicketHistory(
+            ticketId,
+            TicketHistoryType.PriorityChanged,
+            $"Priority changed from {previousPriority} to {currentPriority}.",
+            actionByUserId);
+    }
+
+    public static TicketHistory CategoryChanged(
+        int ticketId,
+        string previousCategoryName,
+        string currentCategoryName,
+        int? actionByUserId)
+    {
+        return new TicketHistory(
+            ticketId,
+            TicketHistoryType.CategoryChanged,
+            $"Category changed from {previousCategoryName} to {currentCategoryName}.",
             actionByUserId);
     }
 

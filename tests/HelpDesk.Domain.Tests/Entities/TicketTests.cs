@@ -562,4 +562,114 @@ public class TicketTests
         // Assert
         comments.Should().HaveCount(2);
     }
+
+    [Fact]
+    public void Update_ShouldChangeTheDetailsAndRaiseDetailsUpdatedEvent()
+    {
+        // Arrange
+        var ticket = CreateTicket();
+        ticket.ClearDomainEvents();
+
+        // Act
+        ticket.Update("New title", "New description", TicketPriority.Medium, CategoryId, ActionByUserId);
+
+        // Assert
+        ticket.Title.Should().Be("New title");
+        ticket.Description.Should().Be("New description");
+        ticket.DomainEvents.Should().ContainSingle();
+        ticket.DomainEvents.Single().Should().BeOfType<TicketDetailsUpdatedDomainEvent>();
+    }
+
+    [Fact]
+    public void Update_ShouldRaisePriorityChangedEvent_WhenThePriorityChanges()
+    {
+        // Arrange
+        var ticket = CreateTicket(TicketPriority.Low);
+        ticket.ClearDomainEvents();
+
+        // Act
+        ticket.Update("Sample Title", "Sample Description", TicketPriority.High, CategoryId, ActionByUserId);
+
+        // Assert
+        ticket.Priority.Should().Be(TicketPriority.High);
+        ticket.DomainEvents.Should().ContainSingle();
+
+        var domainEvent = ticket.DomainEvents.Single()
+            .Should()
+            .BeOfType<TicketPriorityChangedDomainEvent>()
+            .Subject;
+
+        domainEvent.PreviousPriority.Should().Be(TicketPriority.Low);
+        domainEvent.CurrentPriority.Should().Be(TicketPriority.High);
+        domainEvent.ActionByUserId.Should().Be(ActionByUserId);
+    }
+
+    [Fact]
+    public void Update_ShouldRaiseCategoryChangedEvent_WhenTheCategoryChanges()
+    {
+        // Arrange
+        var ticket = CreateTicket();
+        ticket.ClearDomainEvents();
+
+        // Act
+        ticket.Update("Sample Title", "Sample Description", TicketPriority.Medium, 7, ActionByUserId);
+
+        // Assert
+        ticket.CategoryId.Should().Be(7);
+        ticket.DomainEvents.Should().ContainSingle();
+
+        var domainEvent = ticket.DomainEvents.Single()
+            .Should()
+            .BeOfType<TicketCategoryChangedDomainEvent>()
+            .Subject;
+
+        domainEvent.PreviousCategoryId.Should().Be(CategoryId);
+        domainEvent.CurrentCategoryId.Should().Be(7);
+    }
+
+    [Fact]
+    public void Update_ShouldNotRaiseAnyEvent_WhenNothingChanged()
+    {
+        // Arrange
+        var ticket = CreateTicket();
+        ticket.ClearDomainEvents();
+
+        // Act
+        ticket.Update("Sample Title", "Sample Description", TicketPriority.Medium, CategoryId, ActionByUserId);
+
+        // Assert
+        ticket.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Update_ShouldThrow_WhenTitleIsEmpty()
+    {
+        // Arrange
+        var ticket = CreateTicket();
+
+        // Act
+        var act = () => ticket.Update("  ", "Sample Description", TicketPriority.Medium, CategoryId, ActionByUserId);
+
+        // Assert
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithParameterName("title");
+
+        ticket.Title.Should().Be("Sample Title");
+    }
+
+    [Fact]
+    public void Update_ShouldThrow_WhenCategoryIdIsInvalid()
+    {
+        // Arrange
+        var ticket = CreateTicket();
+
+        // Act
+        var act = () => ticket.Update("Sample Title", "Sample Description", TicketPriority.Medium, 0, ActionByUserId);
+
+        // Assert
+        act.Should()
+            .Throw<ArgumentException>()
+            .WithParameterName("categoryId");
+    }
 }
