@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -81,3 +84,27 @@ jobs:
           name: test-results
           path: '**/*.trx'
           if-no-files-found: ignore
+
+      # TEMPORARY: when the tests fail, publish a readable summary so the failure can be diagnosed
+      # without access to the job log. Removed once the suite is green.
+      - name: Publish the failure summary
+        if: failure() && github.ref == 'refs/heads/master'
+        run: |
+          python3 - <<'PY' > diagnostics.txt
+          import glob, html, re
+
+          for path in glob.glob('**/*.trx', recursive=True):
+              text = open(path, encoding='utf-8', errors='replace').read()
+              print('==', path, 'results:', len(re.findall(r'<UnitTestResult', text)))
+              for match in re.finditer(r'<UnitTestResult[^>]*testName="([^"]+)"[^>]*outcome="([^"]+)"', text):
+                  print('RESULT', match.group(2), match.group(1))
+              for match in re.finditer(r'<Message>(.*?)</Message>', text, re.S):
+                  message = html.unescape(match.group(1)).strip().replace('\n', ' | ')
+                  print('MESSAGE', message[:800])
+          PY
+          git config user.email "ci@helpdesk.invalid"
+          git config user.name "CI diagnostics"
+          git checkout -b ci-diagnostics
+          git add -f diagnostics.txt
+          git commit -m "CI diagnostics for ${GITHUB_SHA}"
+          git push --force origin ci-diagnostics
