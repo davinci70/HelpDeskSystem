@@ -1,20 +1,22 @@
-using HelpDesk.Application.Tests.Common;
+using HelpDesk.Application.Abstractions.Messaging;
+using HelpDesk.Infrastructure.Persistence.DbContext;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 
 namespace HelpDesk.Application.Tests.SqlServer;
 
 /// <summary>
-/// A throwaway SQL Server database for one test. The connection string comes from
-/// <c>HELPDESK_TEST_SQL</c> and only the database name is swapped, so the server can be a local
-/// container or the one the CI job starts.
+/// A throwaway SQL Server database for one test, built from the real migrations. The connection
+/// string comes from <c>HELPDESK_TEST_SQL</c> and only the database name is swapped, so the server
+/// can be a local container or the one the CI job starts.
 /// </summary>
 public sealed class SqlServerDatabase
 {
     public static string? ConnectionString =>
         Environment.GetEnvironmentVariable("HELPDESK_TEST_SQL");
 
-    public async Task UsingDatabaseAsync(Func<TestApplicationDbContext, Task> test)
+    public async Task UsingDatabaseAsync(Func<ApplicationDbContext, Task> test)
     {
         if (string.IsNullOrWhiteSpace(ConnectionString))
             throw new InvalidOperationException("HELPDESK_TEST_SQL is not set.");
@@ -28,16 +30,14 @@ public sealed class SqlServerDatabase
             Pooling = false
         };
 
-        var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
-            .UseSqlServer(builder.ConnectionString, sqlServer =>
-                // The migrations live with the real context, not with this test context.
-                sqlServer.MigrationsAssembly(
-                    typeof(HelpDesk.Infrastructure.Persistence.DbContext.ApplicationDbContext).Assembly.FullName))
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(builder.ConnectionString)
             .Options;
 
-        await using var context = new TestApplicationDbContext(options);
+        // The real context, so the tests run against the migrations a deployment applies. The
+        // dispatcher does nothing here: these tests are about the queries, not the event handlers.
+        await using var context = new ApplicationDbContext(options, Mock.Of<IDomainEventDispatcher>());
 
-        // Migrate, not EnsureCreated: the tests must run against the schema a deployment creates.
         await context.Database.MigrateAsync();
 
         try

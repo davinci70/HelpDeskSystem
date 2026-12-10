@@ -8,6 +8,7 @@ using HelpDesk.Domain.Entities;
 using HelpDesk.Domain.Entities.Tickets;
 using HelpDesk.Domain.Entities.Users;
 using HelpDesk.Domain.Enums;
+using HelpDesk.Infrastructure.Persistence.DbContext;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 
