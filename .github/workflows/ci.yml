@@ -38,19 +38,38 @@ jobs:
 
       - name: Wait for SQL Server
         run: |
-          container=$(docker ps -q --filter "ancestor=mcr.microsoft.com/mssql/server:2022-latest")
-          for attempt in $(seq 1 30); do
-            for sqlcmd in /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd; do
-              if docker exec "$container" "$sqlcmd" -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" >/dev/null 2>&1; then
-                echo "SQL Server is ready."
-                exit 0
-              fi
-            done
-            echo "Waiting for SQL Server ($attempt/30)..."
-            sleep 5
+          container=$(docker ps --format '{{.ID}} {{.Image}}' | awk '/mssql/ {print $1; exit}')
+          if [ -z "$container" ]; then
+            echo "The SQL Server service container is not running." >&2
+            docker ps -a
+            exit 1
+          fi
+          echo "Waiting for container $container"
+          for attempt in $(seq 1 40); do
+            if docker logs "$container" 2>&1 | grep -qi "ready for client connections"; then
+              echo "SQL Server reports it is ready."
+              exit 0
+            fi
+            echo "Waiting for SQL Server ($attempt/40)..."
+            sleep 3
           done
+          docker logs "$container" 2>&1 | tail -30
           echo "SQL Server did not become ready in time." >&2
           exit 1
 
       - name: Test
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        run: dotnet test --no-build --configuration Release --verbosity normal --logger "trx;LogFileName=results.trx"
+
+      - name: Confirm the SQL Server tests ran
+        run: |
+          trx_files=$(find . -name '*.trx')
+          if [ -z "$trx_files" ]; then
+            echo "No TRX results were written." >&2
+            exit 1
+          fi
+          passed=$(grep -h 'SqlServerQueryTests' $trx_files | grep -c 'outcome="Passed"' || true)
+          echo "SQL Server tests that passed: $passed"
+          if [ "$passed" -lt 5 ]; then
+            echo "The SQL Server tests did not all run. They skip themselves when HELPDESK_TEST_SQL is missing." >&2
+            exit 1
+          fi
