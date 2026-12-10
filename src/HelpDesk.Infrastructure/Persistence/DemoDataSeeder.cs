@@ -27,6 +27,7 @@ public static class DemoDataSeeder
 
         var admin = User.Create("Dana Admin", "admin@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Admin);
         var agent = User.Create("Omar Agent", "agent@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Agent);
+        var secondAgent = User.Create("Mona Agent", "agent2@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Agent);
         var sara = User.Create("Sara Customer", "customer@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Customer);
         var youssef = User.Create("Youssef Customer", "customer2@helpdesk.demo", passwordHasher.Hash(DemoPassword), UserRole.Customer);
 
@@ -34,14 +35,15 @@ public static class DemoDataSeeder
         var billing = Category.Create("Billing");
         var accounts = Category.Create("Access and accounts");
 
-        db.Users.AddRange(admin, agent, sara, youssef);
+        db.Users.AddRange(admin, agent, secondAgent, sara, youssef);
         db.Categories.AddRange(hardware, billing, accounts);
 
         await db.SaveChangesAsync(cancellationToken);
 
-        // Two customers, so the visibility rule shows up in the demo: each customer sees only
-        // their own tickets, the agent sees the two assigned to them plus the two still waiting in
-        // the queue, the admin sees all four.
+        // Two customers and two agents, so the visibility rule shows up in the demo: each customer
+        // sees only their own tickets, the first agent sees the two assigned to them plus the two
+        // still waiting in the queue, the second agent's ticket is invisible to the first agent but
+        // visible to the admin, and the admin sees all five.
         var laptop = Ticket.Create(
             "Laptop will not boot after the latest update",
             "After installing the update the screen stays black. The power light is on and the fan spins up.",
@@ -70,7 +72,14 @@ public static class DemoDataSeeder
             TicketPriority.Medium,
             youssef.Id);
 
-        db.Tickets.AddRange(laptop, invoice, vpn, printer);
+        var outlook = Ticket.Create(
+            "Outlook keeps asking for the password",
+            "Outlook asks for the password every morning and never keeps it, so the mailbox is unusable until I retype it.",
+            accounts.Id,
+            TicketPriority.Medium,
+            youssef.Id);
+
+        db.Tickets.AddRange(laptop, invoice, vpn, printer, outlook);
 
         await db.SaveChangesAsync(cancellationToken);
 
@@ -86,9 +95,12 @@ public static class DemoDataSeeder
         vpn.StartProgress(agent.Id);
         vpn.Resolve(agent.Id);
 
+        // Owned by the second agent, so the first agent never sees it and the admin still does.
+        outlook.Assign(secondAgent.Id, admin.Id);
+
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation(
-            "Demo data seeded: 4 users, 3 categories and 4 tickets. Sign in with admin@helpdesk.demo, agent@helpdesk.demo, customer@helpdesk.demo or customer2@helpdesk.demo.");
+            "Demo data seeded: 5 users, 3 categories and 5 tickets. Sign in with admin@helpdesk.demo, agent@helpdesk.demo, agent2@helpdesk.demo, customer@helpdesk.demo or customer2@helpdesk.demo.");
     }
 }
