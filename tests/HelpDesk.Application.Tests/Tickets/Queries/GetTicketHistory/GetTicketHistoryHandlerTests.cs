@@ -136,7 +136,7 @@ public sealed class GetTicketHistoryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnTicketNotFound_WhenAgentAsksForAnUnassignedTicket()
+    public async Task Handle_ShouldReturnTheHistory_WhenAgentAsksForAnUnassignedTicket()
     {
         // Arrange
         await using var context = CreateContext();
@@ -157,6 +157,42 @@ public sealed class GetTicketHistoryHandlerTests
         var handler = new GetTicketHistoryHandler(
             context,
             CreateCurrentUserService(agent.Id, nameof(UserRole.Agent)).Object);
+
+        // Act
+        var result = await handler.Handle(new GetTicketHistoryQuery(ticket.Id), CancellationToken.None);
+
+        // Assert: an agent may read the queue, so the history of an unassigned ticket is open to them.
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnTicketNotFound_WhenAgentAsksForATicketAssignedToAnotherAgent()
+    {
+        // Arrange
+        await using var context = CreateContext();
+
+        var admin = User.Create("Dana Admin", "dana@test.com", "hashed-password", UserRole.Admin);
+        var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
+        var owner = User.Create("Omar Agent", "omar@test.com", "hashed-password", UserRole.Agent);
+        var stranger = User.Create("Mona Agent", "mona@test.com", "hashed-password", UserRole.Agent);
+
+        context.Users.AddRange(admin, customer, owner, stranger);
+        await context.SaveChangesAsync();
+
+        var ticket = Ticket.Create("Test Ticket", "Test Description", 1, TicketPriority.Medium, customer.Id);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        ticket.Assign(owner.Id, admin.Id);
+        await context.SaveChangesAsync();
+
+        context.TicketHistories.Add(TicketHistory.Created(ticket.Id, customer.Id));
+        await context.SaveChangesAsync();
+
+        var handler = new GetTicketHistoryHandler(
+            context,
+            CreateCurrentUserService(stranger.Id, nameof(UserRole.Agent)).Object);
 
         // Act
         var result = await handler.Handle(new GetTicketHistoryQuery(ticket.Id), CancellationToken.None);

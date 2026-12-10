@@ -12,10 +12,15 @@ public class UpdateTicketCommandHandler(IApplicationDbContext context, ICurrentU
     {
         var ticket = await _context.Tickets.FirstOrDefaultAsync(t => t.Id == request.Id, cancellationToken);
 
-        // A ticket the caller is not allowed to touch is reported as missing, so the API never
-        // confirms that someone else's ticket exists.
-        if (ticket is null || !ticket.CanAccess(_currentUser))
+        // A ticket the caller may not change is reported as missing, so the API never confirms that
+        // someone else's ticket exists.
+        if (ticket is null || !ticket.CanModify(_currentUser))
             return Result.Failure(TicketErrors.TicketNotFound);
+
+        // Comments are already refused on a closed ticket, so edits are too: the documented way to
+        // work on a closed ticket again is to reopen it first.
+        if (ticket.Status == TicketStatus.Closed)
+            return Result.Failure(TicketErrors.CannotEditClosed);
 
         var category = await _context.Categories.FirstOrDefaultAsync(c => c.Id == request.CategoryId, cancellationToken);
 

@@ -10,8 +10,8 @@ public sealed class CreateTicketCommentCommandHandler(IApplicationDbContext cont
     {
         var ticket = await _context.Tickets.FindAsync([request.TicketId], cancellationToken);
 
-        // A ticket the caller may not see is reported as missing, so the API never confirms it exists.
-        if (ticket is null || !ticket.CanAccess(_currentUserService))
+        // A ticket the caller may not change is reported as missing, so the API never confirms it exists.
+        if (ticket is null || !ticket.CanModify(_currentUserService))
             return Result.Failure<CreateTicketCommentResponse>(TicketErrors.TicketNotFound);
 
         if (request.IsInternal && !IsUserAdminOrAgent())

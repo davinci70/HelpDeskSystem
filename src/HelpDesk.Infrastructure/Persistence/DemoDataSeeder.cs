@@ -40,7 +40,8 @@ public static class DemoDataSeeder
         await db.SaveChangesAsync(cancellationToken);
 
         // Two customers, so the visibility rule shows up in the demo: each customer sees only
-        // their own tickets, the agent sees the two assigned to them, the admin sees all four.
+        // their own tickets, the agent sees the two assigned to them plus the two still waiting in
+        // the queue, the admin sees all four.
         var laptop = Ticket.Create(
             "Laptop will not boot after the latest update",
             "After installing the update the screen stays black. The power light is on and the fan spins up.",

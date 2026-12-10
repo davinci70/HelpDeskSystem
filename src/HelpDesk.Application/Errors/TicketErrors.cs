@@ -26,4 +26,16 @@ public static class TicketErrors
     
     public static readonly Error UserIsNotAnAgent =
         new("Tickets.UserIsNotAnAgent", "The selected user is not an agent.", StatusCodes.Status409Conflict);
+
+    public static readonly Error CannotAssignToOthers =
+        new("Tickets.CannotAssignToOthers", "An agent can assign a ticket only to themselves.", StatusCodes.Status403Forbidden);
+
+    public static readonly Error TicketAlreadyAssigned =
+        new("Tickets.AlreadyAssigned", "The ticket is already assigned to an agent.", StatusCodes.Status409Conflict);
+
+    public static readonly Error CannotAssignClosed =
+        new("Tickets.CannotAssignClosed", "A closed ticket cannot be assigned.", StatusCodes.Status409Conflict);
+
+    public static readonly Error CannotEditClosed =
+        new("Tickets.CannotEditClosed", "A closed ticket cannot be edited. Reopen it first.", StatusCodes.Status409Conflict);
 }

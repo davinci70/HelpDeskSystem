@@ -12,7 +12,9 @@ public class DeleteTicketCommentCommandHandler(IApplicationDbContext context, IC
             .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == request.TicketId, cancellationToken);
 
-        if (ticket is null || !ticket.CanAccess(_currentUser))
+        // A ticket the caller may not change is reported as missing, so the API never confirms that
+        // someone else's ticket exists.
+        if (ticket is null || !ticket.CanModify(_currentUser))
             return Result.Failure(TicketErrors.TicketNotFound);
 
         var comment = await _context.TicketComments
@@ -34,19 +36,14 @@ public class DeleteTicketCommentCommandHandler(IApplicationDbContext context, IC
 
     private bool UserCanDeleteComment(TicketComment comment)
     {
-        return _currentUser.Role switch
-        {
-            nameof(UserRole.Admin)
-                => true,
+        // The ticket check above already proved the caller owns this ticket (an agent only reaches
+        // it as its assignee), so the only question left is whether the comment is theirs.
+        if (_currentUser.IsInRole(UserRole.Admin))
+            return true;
 
-            nameof(UserRole.Customer)
-                => comment.CreatedByUserId == _currentUser.UserId,
+        if (_currentUser.IsInRole(UserRole.Customer) || _currentUser.IsInRole(UserRole.Agent))
+            return comment.CreatedByUserId == _currentUser.UserId;
 
-            nameof(UserRole.Agent)
-                => (comment.Ticket.AssigneeId != _currentUser.UserId && comment.CreatedByUserId == _currentUser.UserId && comment.IsInternal)
-                    || (comment.Ticket.AssigneeId == _currentUser.UserId && comment.CreatedByUserId == _currentUser.UserId),
-
-            _ => false
-        };
+        return false;
     }
 }

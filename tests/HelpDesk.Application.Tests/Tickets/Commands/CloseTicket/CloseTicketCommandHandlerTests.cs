@@ -1,9 +1,10 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Application.Errors;
 using HelpDesk.Application.Tests.Common;
 using HelpDesk.Application.Tickets.Commands.CloseTicket;
 using HelpDesk.Domain.Entities.Tickets;
+using HelpDesk.Domain.Entities.Users;
 using HelpDesk.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -18,18 +19,11 @@ public sealed class CloseTicketCommandHandlerTests
         // Arrange
         await using var context = CreateContext();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new CloseTicketCommandHandler(
-            context,
-            currentUser.Object);
-
-        var command = new CloseTicketCommand(
-            TicketId: 999);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new CloseTicketCommand(TicketId: 999),
             CancellationToken.None);
 
         // Assert
@@ -38,41 +32,59 @@ public sealed class CloseTicketCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnTicketNotFound_WhenTheTicketIsAssignedToAnotherAgent()
+    {
+        // Arrange
+        await using var context = CreateContext();
+
+        var ticket = CreateTicket(createdByUserId: 1);
+        ticket.Assign(userId: 2, actionByUserId: 1);
+        ticket.StartProgress(actionByUserId: 2);
+        ticket.Resolve(actionByUserId: 2);
+
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, userId: 3, role: UserRole.Agent);
+
+        // Act
+        var result = await handler.Handle(
+            new CloseTicketCommand(TicketId: ticket.Id),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.TicketNotFound);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.Resolved);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnCannotClose_WhenTicketIsNotResolved()
     {
         // Arrange
         await using var context = CreateContext();
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.Medium,
-            createdByUserId: 1);
+        var ticket = CreateTicket(createdByUserId: 1);
+        ticket.Assign(userId: 2, actionByUserId: 1);
 
         context.Tickets.Add(ticket);
-
         await context.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new CloseTicketCommandHandler(
-            context,
-            currentUser.Object);
-
-        var command = new CloseTicketCommand(
-            TicketId: ticket.Id);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new CloseTicketCommand(TicketId: ticket.Id),
             CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(TicketErrors.CannotClose);
 
-        ticket.Status.Should().Be(TicketStatus.Open);
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.Open);
     }
 
     [Fact]
@@ -81,65 +93,55 @@ public sealed class CloseTicketCommandHandlerTests
         // Arrange
         await using var context = CreateContext();
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.High,
-            createdByUserId: 1);
-
-        ticket.Assign(
-            userId: 2,
-            actionByUserId: 1);
-
-        ticket.StartProgress(
-            actionByUserId: 1);
-
-        ticket.Resolve(
-            actionByUserId: 1);
+        var ticket = CreateTicket(createdByUserId: 1);
+        ticket.Assign(userId: 2, actionByUserId: 1);
+        ticket.StartProgress(actionByUserId: 2);
+        ticket.Resolve(actionByUserId: 2);
 
         context.Tickets.Add(ticket);
-
         await context.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new CloseTicketCommandHandler(
-            context,
-            currentUser.Object);
-
-        var command = new CloseTicketCommand(
-            TicketId: ticket.Id);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new CloseTicketCommand(TicketId: ticket.Id),
             CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        ticket.Status.Should().Be(TicketStatus.Closed);
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.Closed);
     }
+
+    private static CloseTicketCommandHandler CreateHandler(
+        TestApplicationDbContext context,
+        int userId,
+        UserRole role)
+    {
+        var currentUser = new Mock<ICurrentUserService>();
+
+        currentUser.Setup(x => x.UserId).Returns(userId);
+        currentUser.Setup(x => x.Role).Returns(role.ToString());
+
+        return new CloseTicketCommandHandler(context, currentUser.Object);
+    }
+
+    private static Ticket CreateTicket(int createdByUserId) =>
+        Ticket.Create(
+            "Test Ticket",
+            "Test Description",
+            categoryId: 1,
+            TicketPriority.High,
+            createdByUserId);
 
     private static TestApplicationDbContext CreateContext()
     {
-        var options =
-            new DbContextOptionsBuilder<TestApplicationDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+        var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
 
         return new TestApplicationDbContext(options);
-    }
-
-    private static Mock<ICurrentUserService> CreateCurrentUserService(
-        int userId)
-    {
-        var mock = new Mock<ICurrentUserService>();
-
-        mock.Setup(x => x.UserId)
-            .Returns(userId);
-
-        return mock;
     }
 }

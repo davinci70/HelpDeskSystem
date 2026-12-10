@@ -223,6 +223,80 @@ public sealed class UpdateTicketCommandHandlerTests
         result.Error.Should().Be(TicketErrors.CategoryNotFound);
     }
 
+    [Fact]
+    public async Task Handle_ShouldReturnTicketNotFound_WhenAnAgentUpdatesATicketAssignedToAnotherAgent()
+    {
+        // Arrange
+        await using var context = CreateContext();
+
+        var admin = User.Create("Dana Admin", "dana@test.com", "hashed-password", UserRole.Admin);
+        var owner = User.Create("Omar Agent", "omar@test.com", "hashed-password", UserRole.Agent);
+        var stranger = User.Create("Mona Agent", "mona@test.com", "hashed-password", UserRole.Agent);
+
+        context.Users.AddRange(admin, owner, stranger);
+        context.Categories.Add(Category.Create("Hardware"));
+        await context.SaveChangesAsync();
+
+        var ticket = Ticket.Create("Original title", "Original description", CategoryId, TicketPriority.Low, admin.Id);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        ticket.Assign(owner.Id, admin.Id);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, stranger.Id, nameof(UserRole.Agent));
+
+        // Act
+        var result = await handler.Handle(
+            new UpdateTicketCommand(ticket.Id, "Hijacked", "Hijacked description", TicketPriority.High, CategoryId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.TicketNotFound);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Title.Should().Be("Original title");
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnCannotEditClosed_WhenTheTicketIsClosed()
+    {
+        // Arrange
+        await using var context = CreateContext();
+
+        var admin = User.Create("Dana Admin", "dana@test.com", "hashed-password", UserRole.Admin);
+
+        context.Users.Add(admin);
+        context.Categories.Add(Category.Create("Hardware"));
+        await context.SaveChangesAsync();
+
+        var ticket = Ticket.Create("Original title", "Original description", CategoryId, TicketPriority.Low, admin.Id);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        ticket.Assign(admin.Id, admin.Id);
+        ticket.StartProgress(admin.Id);
+        ticket.Resolve(admin.Id);
+        ticket.Close(admin.Id);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, admin.Id, nameof(UserRole.Admin));
+
+        // Act
+        var result = await handler.Handle(
+            new UpdateTicketCommand(ticket.Id, "Edited anyway", "Edited description", TicketPriority.High, CategoryId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.CannotEditClosed);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Title.Should().Be("Original title");
+        stored.Status.Should().Be(TicketStatus.Closed);
+    }
+
     private static UpdateTicketCommandHandler CreateHandler(
         TestApplicationDbContext context,
         int userId,

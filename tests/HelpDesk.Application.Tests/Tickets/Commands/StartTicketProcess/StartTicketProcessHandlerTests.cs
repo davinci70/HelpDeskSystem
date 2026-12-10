@@ -1,5 +1,4 @@
-﻿using FluentAssertions;
-using HelpDesk.Application.Abstractions.Persistence;
+using FluentAssertions;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Application.Errors;
 using HelpDesk.Application.Tests.Common;
@@ -20,18 +19,11 @@ public sealed class StartTicketProcessHandlerTests
         // Arrange
         await using var context = CreateContext();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new StartTicketProcessHandler(
-            context,
-            currentUser.Object);
-
-        var command = new StartTicketProcessCommand(
-            TicketId: 999);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new StartTicketProcessCommand(TicketId: 999),
             CancellationToken.None);
 
         // Assert
@@ -40,41 +32,56 @@ public sealed class StartTicketProcessHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ShouldReturnTicketNotFound_WhenTheTicketIsAssignedToAnotherAgent()
+    {
+        // Arrange
+        await using var context = CreateContext();
+
+        var ticket = CreateTicket(createdByUserId: 1);
+        ticket.Assign(userId: 2, actionByUserId: 1);
+
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, userId: 3, role: UserRole.Agent);
+
+        // Act
+        var result = await handler.Handle(
+            new StartTicketProcessCommand(TicketId: ticket.Id),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.TicketNotFound);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.Open);
+    }
+
+    [Fact]
     public async Task Handle_ShouldReturnNotAssigned_WhenTicketHasNoAssignee()
     {
         // Arrange
         await using var context = CreateContext();
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.Medium,
-            createdByUserId: 1);
+        var ticket = CreateTicket(createdByUserId: 1);
 
         context.Tickets.Add(ticket);
-
         await context.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new StartTicketProcessHandler(
-            context,
-            currentUser.Object);
-
-        var command = new StartTicketProcessCommand(
-            TicketId: ticket.Id);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new StartTicketProcessCommand(TicketId: ticket.Id),
             CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(TicketErrors.NotAssigned);
 
-        ticket.Status.Should().Be(TicketStatus.Open);
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.Open);
     }
 
     [Fact]
@@ -83,43 +90,26 @@ public sealed class StartTicketProcessHandlerTests
         // Arrange
         await using var context = CreateContext();
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.Medium,
-            createdByUserId: 1);
-
-        ticket.Assign(
-            userId: 2,
-            actionByUserId: 1);
-
-        ticket.StartProgress(
-            actionByUserId: 1);
+        var ticket = CreateTicket(createdByUserId: 1);
+        ticket.Assign(userId: 2, actionByUserId: 1);
+        ticket.StartProgress(actionByUserId: 2);
 
         context.Tickets.Add(ticket);
-
         await context.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new StartTicketProcessHandler(
-            context,
-            currentUser.Object);
-
-        var command = new StartTicketProcessCommand(
-            TicketId: ticket.Id);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new StartTicketProcessCommand(TicketId: ticket.Id),
             CancellationToken.None);
 
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(TicketErrors.CannotStart);
 
-        ticket.Status.Should().Be(TicketStatus.InProgress);
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.InProgress);
     }
 
     [Fact]
@@ -128,59 +118,53 @@ public sealed class StartTicketProcessHandlerTests
         // Arrange
         await using var context = CreateContext();
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.Medium,
-            createdByUserId: 1);
-
-        ticket.Assign(
-            userId: 2,
-            actionByUserId: 1);
+        var ticket = CreateTicket(createdByUserId: 1);
+        ticket.Assign(userId: 2, actionByUserId: 1);
 
         context.Tickets.Add(ticket);
-
         await context.SaveChangesAsync();
 
-        var currentUser = CreateCurrentUserService(1);
-
-        var handler = new StartTicketProcessHandler(
-            context,
-            currentUser.Object);
-
-        var command = new StartTicketProcessCommand(
-            TicketId: ticket.Id);
+        var handler = CreateHandler(context, userId: 2, role: UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new StartTicketProcessCommand(TicketId: ticket.Id),
             CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        ticket.Status.Should().Be(TicketStatus.InProgress);
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.Status.Should().Be(TicketStatus.InProgress);
     }
+
+    private static StartTicketProcessHandler CreateHandler(
+        TestApplicationDbContext context,
+        int userId,
+        UserRole role)
+    {
+        var currentUser = new Mock<ICurrentUserService>();
+
+        currentUser.Setup(x => x.UserId).Returns(userId);
+        currentUser.Setup(x => x.Role).Returns(role.ToString());
+
+        return new StartTicketProcessHandler(context, currentUser.Object);
+    }
+
+    private static Ticket CreateTicket(int createdByUserId) =>
+        Ticket.Create(
+            "Test Ticket",
+            "Test Description",
+            categoryId: 1,
+            TicketPriority.Medium,
+            createdByUserId);
 
     private static TestApplicationDbContext CreateContext()
     {
-        var options =
-            new DbContextOptionsBuilder<TestApplicationDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+        var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
 
         return new TestApplicationDbContext(options);
-    }
-
-    private static Mock<ICurrentUserService> CreateCurrentUserService(
-        int userId)
-    {
-        var mock = new Mock<ICurrentUserService>();
-
-        mock.Setup(x => x.UserId)
-            .Returns(userId);
-
-        return mock;
     }
 }

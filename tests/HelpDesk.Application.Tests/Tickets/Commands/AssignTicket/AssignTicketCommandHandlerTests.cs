@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using HelpDesk.Application.Common.Interfaces;
 using HelpDesk.Application.Errors;
 using HelpDesk.Application.Tests.Common;
@@ -19,19 +19,11 @@ public sealed class AssignTicketCommandHandlerTests
         // Arrange
         await using var context = CreateContext();
 
-        var currentUserService = CreateCurrentUserService(1);
-
-        var handler = new AssignTicketCommandHandler(
-            context,
-            currentUserService.Object);
-
-        var command = new AssignTicketCommand(
-            TicketId: 999,
-            UserId: 2);
+        var handler = CreateHandler(context, userId: 1, role: UserRole.Admin);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new AssignTicketCommand(TicketId: 999, UserId: 2),
             CancellationToken.None);
 
         // Assert
@@ -40,34 +32,48 @@ public sealed class AssignTicketCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnAgentNotFound_WhenUserDoesNotExist()
+    public async Task Handle_ShouldReturnTicketNotFound_WhenAgentAsksToAssignATicketAssignedToAnotherAgent()
     {
         // Arrange
         await using var context = CreateContext();
+        var users = await SeedUsers(context);
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.Medium,
-            createdByUserId: 1);
-
+        var ticket = CreateTicket(users.CustomerId);
+        ticket.Assign(users.AgentId, actionByUserId: users.AdminId);
         context.Tickets.Add(ticket);
         await context.SaveChangesAsync();
 
-        var currentUserService = CreateCurrentUserService(1);
-
-        var handler = new AssignTicketCommandHandler(
-            context,
-            currentUserService.Object);
-
-        var command = new AssignTicketCommand(
-            TicketId: ticket.Id,
-            UserId: 999);
+        var handler = CreateHandler(context, users.SecondAgentId, UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new AssignTicketCommand(ticket.Id, users.SecondAgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.TicketNotFound);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.AssigneeId.Should().Be(users.AgentId);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnAgentNotFound_WhenTheAssigneeDoesNotExist()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.AdminId, UserRole.Admin);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, 999),
             CancellationToken.None);
 
         // Assert
@@ -76,42 +82,21 @@ public sealed class AssignTicketCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldReturnUserIsNotAnAgent_WhenUserIsNotAgent()
+    public async Task Handle_ShouldReturnUserIsNotAnAgent_WhenTheAssigneeIsACustomer()
     {
         // Arrange
         await using var context = CreateContext();
+        var users = await SeedUsers(context);
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.Medium,
-            createdByUserId: 1);
-
-        var user = User.Create(
-            "Test Customer",
-            "customer@test.com",
-            "hashed-password",
-            UserRole.Customer);
-
+        var ticket = CreateTicket(users.CustomerId);
         context.Tickets.Add(ticket);
-        context.Users.Add(user);
-
         await context.SaveChangesAsync();
 
-        var currentUserService = CreateCurrentUserService(1);
-
-        var handler = new AssignTicketCommandHandler(
-            context,
-            currentUserService.Object);
-
-        var command = new AssignTicketCommand(
-            TicketId: ticket.Id,
-            UserId: user.Id);
+        var handler = CreateHandler(context, users.AdminId, UserRole.Admin);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new AssignTicketCommand(ticket.Id, users.CustomerId),
             CancellationToken.None);
 
         // Assert
@@ -120,75 +105,202 @@ public sealed class AssignTicketCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShouldAssignTicket_WhenUserIsAgent()
+    public async Task Handle_ShouldReturnCannotAssignToOthers_WhenAnAgentAssignsToAnotherAgent()
     {
         // Arrange
         await using var context = CreateContext();
+        var users = await SeedUsers(context);
 
-        var ticket = Ticket.Create(
-            "Test Ticket",
-            "Test Description",
-            categoryId: 1,
-            TicketPriority.High,
-            createdByUserId: 1);
-
-        var agent = User.Create(
-            "Test Agent",
-            "agent@test.com",
-            "hashed-password",
-            UserRole.Agent);
-
+        var ticket = CreateTicket(users.CustomerId);
         context.Tickets.Add(ticket);
-        context.Users.Add(agent);
-
         await context.SaveChangesAsync();
 
-        var currentUserId = 10;
-
-        var currentUserService =
-            CreateCurrentUserService(currentUserId);
-
-        var handler = new AssignTicketCommandHandler(
-            context,
-            currentUserService.Object);
-
-        var command = new AssignTicketCommand(
-            TicketId: ticket.Id,
-            UserId: agent.Id);
+        var handler = CreateHandler(context, users.AgentId, UserRole.Agent);
 
         // Act
         var result = await handler.Handle(
-            command,
+            new AssignTicketCommand(ticket.Id, users.SecondAgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.CannotAssignToOthers);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.AssigneeId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnCannotAssignToOthers_WhenACustomerAssignsATicket()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.CustomerId, UserRole.Customer);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, users.AgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.CannotAssignToOthers);
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.AssigneeId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnAlreadyAssigned_WhenAnAgentClaimsATicketAssignedToThemselves()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        ticket.Assign(users.AgentId, actionByUserId: users.AdminId);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.AgentId, UserRole.Agent);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, users.AgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.TicketAlreadyAssigned);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldReturnCannotAssignClosed_WhenAnAgentClaimsAClosedTicket()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        ticket.Assign(users.AgentId, actionByUserId: users.AdminId);
+        ticket.StartProgress(actionByUserId: users.AgentId);
+        ticket.Resolve(actionByUserId: users.AgentId);
+        ticket.Close(actionByUserId: users.AgentId);
+
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.AgentId, UserRole.Agent);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, users.AgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(TicketErrors.CannotAssignClosed);
+    }
+
+    [Fact]
+    public async Task Handle_ShouldAssignTheTicket_WhenAnAgentClaimsAnUnassignedTicketForThemselves()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.AgentId, UserRole.Agent);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, users.AgentId),
             CancellationToken.None);
 
         // Assert
         result.IsSuccess.Should().BeTrue();
 
-        var assignedTicket = await context.Tickets
-            .SingleAsync(x => x.Id == ticket.Id);
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.AssigneeId.Should().Be(users.AgentId);
+    }
 
-        assignedTicket.AssigneeId.Should().Be(agent.Id);
-        assignedTicket.AssigneeId.Should().Be(agent.Id);
+    [Fact]
+    public async Task Handle_ShouldReassignTheTicket_WhenAnAdminAssignsAnAssignedTicketToAnotherAgent()
+    {
+        // Arrange
+        await using var context = CreateContext();
+        var users = await SeedUsers(context);
+
+        var ticket = CreateTicket(users.CustomerId);
+        ticket.Assign(users.AgentId, actionByUserId: users.AdminId);
+        context.Tickets.Add(ticket);
+        await context.SaveChangesAsync();
+
+        var handler = CreateHandler(context, users.AdminId, UserRole.Admin);
+
+        // Act
+        var result = await handler.Handle(
+            new AssignTicketCommand(ticket.Id, users.SecondAgentId),
+            CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+
+        var stored = await context.Tickets.SingleAsync(t => t.Id == ticket.Id);
+        stored.AssigneeId.Should().Be(users.SecondAgentId);
+    }
+
+    private static AssignTicketCommandHandler CreateHandler(
+        TestApplicationDbContext context,
+        int userId,
+        UserRole role)
+    {
+        var currentUser = new Mock<ICurrentUserService>();
+
+        currentUser.Setup(x => x.UserId).Returns(userId);
+        currentUser.Setup(x => x.Role).Returns(role.ToString());
+
+        return new AssignTicketCommandHandler(context, currentUser.Object);
+    }
+
+    private static Ticket CreateTicket(int createdByUserId) =>
+        Ticket.Create(
+            "Test Ticket",
+            "Test Description",
+            categoryId: 1,
+            TicketPriority.Medium,
+            createdByUserId);
+
+    private static async Task<SeededUsers> SeedUsers(TestApplicationDbContext context)
+    {
+        var admin = User.Create("Dana Admin", "dana@test.com", "hashed-password", UserRole.Admin);
+        var agent = User.Create("Omar Agent", "omar@test.com", "hashed-password", UserRole.Agent);
+        var secondAgent = User.Create("Mona Agent", "mona@test.com", "hashed-password", UserRole.Agent);
+        var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
+
+        context.Users.AddRange(admin, agent, secondAgent, customer);
+        await context.SaveChangesAsync();
+
+        return new SeededUsers(admin.Id, agent.Id, secondAgent.Id, customer.Id);
     }
 
     private static TestApplicationDbContext CreateContext()
     {
-        var options =
-            new DbContextOptionsBuilder<TestApplicationDbContext>()
-                .UseInMemoryDatabase(Guid.NewGuid().ToString())
-                .Options;
+        var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
 
         return new TestApplicationDbContext(options);
     }
 
-    private static Mock<ICurrentUserService> CreateCurrentUserService(
-        int userId)
-    {
-        var mock = new Mock<ICurrentUserService>();
-
-        mock.Setup(x => x.UserId)
-            .Returns(userId);
-
-        return mock;
-    }
+    private sealed record SeededUsers(int AdminId, int AgentId, int SecondAgentId, int CustomerId);
 }

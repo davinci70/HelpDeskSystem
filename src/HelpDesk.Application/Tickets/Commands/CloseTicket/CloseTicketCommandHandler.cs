@@ -9,7 +9,9 @@ public class CloseTicketCommandHandler(IApplicationDbContext context, ICurrentUs
     {
         var ticket = await _context.Tickets.FirstOrDefaultAsync(x => x.Id == request.TicketId, cancellationToken);
 
-        if (ticket is null)
+        // A ticket the caller may not see is reported as missing, so the API never confirms that
+        // someone else's ticket exists.
+        if (ticket is null || !ticket.CanAccess(_currentUser))
             return Result.Failure(TicketErrors.TicketNotFound);
 
         if (ticket.Close(_currentUser.UserId!.Value) == TicketTransitionResult.InvalidStatus)

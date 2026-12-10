@@ -1,6 +1,6 @@
 # HelpDesk API
 
-A REST backend for an internal help desk, built with ASP.NET Core 10, EF Core and CQRS. Customers open tickets, agents pick them up, every change is written to the ticket history, and the people involved get a push notification when something moves.
+A REST backend for an internal help desk, built with ASP.NET Core 10, EF Core and CQRS. Customers open tickets, agents pick them up from the queue or an admin assigns them, every change is written to the ticket history, and the people involved get a push notification when something moves.
 
 [![build](https://github.com/davinci70/HelpDeskSystem/actions/workflows/ci.yml/badge.svg)](https://github.com/davinci70/HelpDeskSystem/actions/workflows/ci.yml)
 ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4)
@@ -8,14 +8,14 @@ A REST backend for an internal help desk, built with ASP.NET Core 10, EF Core an
 
 ## Live demo
 
-Running on MonsterASP.NET: **https://helpdesksystem.runasp.net**. That URL opens the Scalar UI (it is also served at [/scalar/v1](https://helpdesksystem.runasp.net/scalar/v1)), so the whole API can be called from the browser: sign in through `POST /api/auth/login`, paste the token into Scalar's Authentication panel, and the ticket endpoints open up. Health lives at [/health](https://helpdesksystem.runasp.net/health).
+Running on MonsterASP.NET: **https://helpdesksystem.runasp.net**. That URL opens the Scalar UI (it is also served at [/scalar/v1](https://helpdesksystem.runasp.net/scalar/v1)), so the whole API can be called from the browser: sign in through `POST /api/Auth/login`, paste the token into Scalar's Authentication panel, and the ticket endpoints open up. Health lives at [/health](https://helpdesksystem.runasp.net/health).
 
 Sign in with any seeded account, password `Passw0rd!`:
 
 | Account | Email | What it sees |
 |---|---|---|
 | Admin | admin@helpdesk.demo | every ticket |
-| Agent | agent@helpdesk.demo | tickets assigned to them |
+| Agent | agent@helpdesk.demo | the unassigned queue plus the tickets assigned to them |
 | Customer | customer@helpdesk.demo | tickets they created |
 | Customer 2 | customer2@helpdesk.demo | tickets they created, a different set |
 
@@ -24,10 +24,11 @@ The demo sits on a free tier that stops after 3 hours without traffic and wakes 
 ## What it does
 
 - **Accounts** - registration and login with JWT bearer tokens. Passwords are hashed with ASP.NET Core Identity's hasher, and the token carries the user id, name, email and role.
-- **Tickets** - create, update, assign, start, resolve, close and reopen. The status lifecycle is explicit (`Open → InProgress → Resolved → Closed`, plus reopen), and an illegal transition is refused with a typed error instead of a silent write.
-- **Visibility** - a customer sees only the tickets they created, an agent only the ones assigned to them, an admin everything. That rule lives in one place, `TicketAccessRules`, and the list, the by-id read, the comments, the history and the update path all go through it, so a ticket you may not see is reported as not found rather than edited.
+- **Tickets** - create, update, assign, start, resolve, close and reopen. The status lifecycle is explicit (`Open → InProgress → Resolved → Closed`, plus reopen), and an illegal transition is refused with a typed error instead of a silent write. A closed ticket is read-only: it can be edited or commented on again only after it is reopened.
+- **Claiming** - an agent takes an unassigned ticket with `POST /api/Tickets/{id}/assign`, which is the only way work reaches them; a ticket that already has an assignee, or that is closed, cannot be claimed. An admin assigns any ticket to any agent in any state, which is also how work is redistributed.
+- **Visibility** - a customer sees only the tickets they created, an agent the unassigned ones plus the ones assigned to them, an admin everything. That rule lives in one place, `TicketAccessRules`: `VisibleTo` narrows the list query, `CanAccess` guards the by-id read, the comments and the history, `CanModify` guards the edit, the comment writes and the five workflow transitions, and `CanClaim` decides who may take a ticket over. A ticket you may not see is reported as not found rather than edited, and an agent may read the queue but may only work on a ticket once it is theirs.
 - **Comments** - per ticket, with an internal flag, edit and soft delete. A comment cannot be added to, or edited on, a closed ticket.
-- **History** - every transition, every edit and every comment event is recorded as a `TicketHistory` row and served from `GET /api/tickets/{id}/history`, so a ticket can be read as a timeline.
+- **History** - every transition, every edit and every comment event is recorded as a `TicketHistory` row and served from `GET /api/Tickets/{id}/history`, so a ticket can be read as a timeline.
 - **Notifications** - Firebase push to the devices a user registered. If no Google credentials are present the API still starts and simply skips notifications.
 - **Listing** - filtering by status, priority and category, free-text search, whitelisted sorting, and pagination clamped to 100 per page.
 
@@ -116,7 +117,7 @@ The API listens on <http://localhost:8080> and SQL Server on 1433. The compose f
 
 ### Demo data
 
-A fresh database has no categories and no admin account, and promoting a user by hand is no way to look at the API. Turn on `Database:SeedDemoData` and an empty database is filled on startup with an admin, an agent, two customers, three categories and four tickets (one in progress with a comment, one resolved, two open), split across the two customers so the visibility rule shows up straight away:
+A fresh database has no categories and no admin account, and promoting a user by hand is no way to look at the API. Turn on `Database:SeedDemoData` and an empty database is filled on startup with an admin, an agent, two customers, three categories and four tickets: one in progress with a comment, one resolved, and two unassigned and waiting in the agent's queue. They are split across the two customers, so the visibility rule shows up straight away:
 
 ```bash
 dotnet user-secrets set "Database:SeedDemoData" "true" --project src/HelpDesk.API
@@ -169,14 +170,16 @@ Free-plan limits worth knowing: 256 MB of memory, the site stops after 3 hours w
 
 | Area | Routes | Access |
 |---|---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` | Anonymous, `me` requires a token |
-| Tickets | `GET /api/tickets`, `GET /api/tickets/{id}`, `POST /api/tickets`, `PUT /api/tickets/{id}` | Any signed-in user, scoped by role |
-| Ticket workflow | `POST /api/tickets/{id}/assign`, `/startProgress`, `/resolve`, `/close`, `/reopen` | Agent or Admin |
-| Comments | `GET` and `POST /api/tickets/{id}/comments`, `PATCH` and `DELETE /api/tickets/{ticketId}/comments/{commentId}` | Any signed-in user |
-| History | `GET /api/tickets/{id}/history` | Any signed-in user, scoped by role |
-| Categories | `POST /api/categories`, `DELETE /api/categories/{id}` | Admin |
-| Devices | `POST /api/notificationdevices` | Any signed-in user |
+| Auth | `POST /api/Auth/register`, `POST /api/Auth/login`, `GET /api/Auth/me` | Anonymous, `me` requires a token |
+| Tickets | `GET /api/Tickets`, `GET /api/Tickets/{id}`, `POST /api/Tickets`, `PUT /api/Tickets/{id}` | Any signed-in user, scoped by role |
+| Ticket workflow | `POST /api/Tickets/{id}/assign`, `/startProgress`, `/resolve`, `/close`, `/reopen` | Agent or Admin; an agent may claim only an unassigned ticket and act only on the one assigned to them |
+| Comments | `GET` and `POST /api/Tickets/{id}/comments`, `PATCH` and `DELETE /api/Tickets/{ticketId}/comments/{commentId}` | Any signed-in user, scoped by role |
+| History | `GET /api/Tickets/{id}/history` | Any signed-in user, scoped by role |
+| Categories | `POST /api/Categories`, `DELETE /api/Categories/{id}` | Admin |
+| Devices | `POST /api/NotificationDevices` | Any signed-in user |
 | Health | `GET /health` | Anonymous |
+
+The routes are written here the way the controllers generate them, which is also what the Scalar UI and the OpenAPI document show. Routing is case-insensitive, so `GET /api/tickets` works too.
 
 ## Tests
 
@@ -184,7 +187,7 @@ Free-plan limits worth knowing: 256 MB of memory, the site stops after 3 hours w
 dotnet test
 ```
 
-159 tests: 125 on the domain model (invariants, the status transitions, the edit rules, the comment rules, history and users) and 34 on the application layer (29 on the command handlers and 5 on the ticket history query). The handler tests run against the real EF model on the in-memory provider.
+194 tests: 125 on the domain model (invariants, the status transitions, the edit rules, the comment rules, history and users) and 69 on the application layer (51 on the command handlers, 11 on the access rule itself and 7 on the ticket history query). The handler tests run against the real EF model on the in-memory provider.
 
 ## Roadmap
 
