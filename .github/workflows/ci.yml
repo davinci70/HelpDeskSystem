@@ -47,17 +47,18 @@ jobs:
             docker ps -a
             exit 1
           fi
-          echo "Waiting for container $container"
-          for attempt in $(seq 1 40); do
-            if docker logs "$container" 2>&1 | grep -qi "ready for client connections"; then
-              echo "SQL Server reports it is ready."
+          echo "Waiting for container $container to accept connections"
+          last_error=""
+          for attempt in $(seq 1 60); do
+            if docker exec "$container" bash -c 'exec 3<>/dev/tcp/127.0.0.1/1433' 2>/tmp/probe.err; then
+              echo "Port 1433 answered on attempt $attempt."
               exit 0
             fi
-            echo "Waiting for SQL Server ($attempt/40)..."
-            sleep 3
+            last_error=$(cat /tmp/probe.err)
+            sleep 2
           done
+          echo "SQL Server did not accept a connection in time. Last error: $last_error" >&2
           docker logs "$container" 2>&1 | tail -30
-          echo "SQL Server did not become ready in time." >&2
           exit 1
 
       - name: Test
