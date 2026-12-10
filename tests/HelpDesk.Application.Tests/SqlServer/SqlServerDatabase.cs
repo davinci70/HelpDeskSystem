@@ -29,7 +29,10 @@ public sealed class SqlServerDatabase
         };
 
         var options = new DbContextOptionsBuilder<TestApplicationDbContext>()
-            .UseSqlServer(builder.ConnectionString)
+            .UseSqlServer(builder.ConnectionString, sqlServer =>
+                // The migrations live with the real context, not with this test context.
+                sqlServer.MigrationsAssembly(
+                    typeof(HelpDesk.Infrastructure.Persistence.DbContext.ApplicationDbContext).Assembly.FullName))
             .Options;
 
         await using var context = new TestApplicationDbContext(options);
