@@ -1,5 +1,8 @@
 ﻿namespace HelpDesk.Domain.Enums;
 
+/// <summary>
+/// The step a history row records, from the ticket being opened to a comment being deleted.
+/// </summary>
 public enum TicketHistoryType
 {
     Created = 1,

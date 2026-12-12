@@ -4,6 +4,14 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The OpenAPI document is built from these comments, so every public member is documented.
+         1591 is switched off because the members that are not part of the API surface (private
+         helpers, DTOs of the layers below) would otherwise warn on every build. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- 1591: the members that are not part of the API surface carry no summary. 1573: the
+         CancellationToken of an action is left undocumented on purpose, because the OpenAPI
+         generator maps the last documented parameter of an action onto its request body. -->
+    <NoWarn>$(NoWarn);1591;1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
