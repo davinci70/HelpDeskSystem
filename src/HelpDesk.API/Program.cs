@@ -30,6 +30,10 @@ builder.Host.UseSerilog((context, services, configuration) =>
 // and the Scalar UI, can authenticate instead of only calling the anonymous endpoints.
 builder.Services.AddOpenApi(options =>
 {
+    // The title, the description, the license and the tag descriptions belong to the document as a
+    // whole, so they are set once here instead of on every controller.
+    options.AddDocumentTransformer<ApiInfoDocumentTransformer>();
+
     // The enums stay numeric on the wire; the transformer only publishes their names.
     options.AddSchemaTransformer<EnumValuesSchemaTransformer>();
 

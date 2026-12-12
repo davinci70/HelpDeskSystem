@@ -42,7 +42,7 @@ HTTP → Controller → MediatR handler → ApplicationDbContext (EF Core) → S
                           ↘ Domain events → notification handlers → Firebase
 ```
 
-The Scalar UI, generated from the OpenAPI document at runtime. Every operation carries its request and response schemas, the error responses share one `ProblemDetails` type, and the enums list their names next to the numeric values:
+The Scalar UI, generated from the OpenAPI document at runtime. Every operation carries its request and response schemas, the error responses share one `ProblemDetails` type, and the enums list their names next to the numeric values. The summaries and descriptions are written as XML comments on the controllers, the contracts and the responses, so the document explains each operation, its parameters, the status codes it can answer and the fields of every schema from the code itself instead of drifting beside it:
 
 ![Scalar UI showing the HelpDesk API endpoints](docs/scalar-ui.png)
 
