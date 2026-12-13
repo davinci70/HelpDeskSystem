@@ -16,7 +16,8 @@ namespace HelpDesk.Application.Tests.SqlServer;
 
 /// <summary>
 /// The paths the in-memory provider cannot prove: LIKE translation and collation, a paged count, a
-/// correlated subquery in the history projection, and ORDER BY on the server.
+/// correlated subquery in the history projection, an EXISTS over the visible comments, and ORDER BY
+/// on the server.
 /// </summary>
 public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixture<SqlServerDatabase>
 {
@@ -191,6 +192,73 @@ public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixt
             result.IsSuccess.Should().BeTrue();
             result.Value.AssigneeId.Should().Be(agent.Id);
             result.Value.AssigneeName.Should().Be("Omar Agent");
+        });
+    }
+
+    [SqlServerFact]
+    public async Task History_ShouldHideInternalCommentEvents_FromTheCustomer()
+    {
+        await database.UsingDatabaseAsync(async context =>
+        {
+            var agent = User.Create("Omar Agent", "omar@test.com", "hashed-password", UserRole.Agent);
+            var customer = User.Create("Sara Customer", "sara@test.com", "hashed-password");
+
+            context.Users.AddRange(agent, customer);
+            await context.SaveChangesAsync();
+
+            var category = Category.Create("Hardware");
+            context.Categories.Add(category);
+            await context.SaveChangesAsync();
+
+            var ticket = Ticket.Create("Printer is offline", "Third floor", category.Id, TicketPriority.Medium, customer.Id);
+            ticket.Assign(agent.Id, actionByUserId: null);
+            context.Tickets.Add(ticket);
+            await context.SaveChangesAsync();
+
+            // Both comments are soft-deleted: the policy hides an internal comment, never a deleted
+            // one, so the public comment's events have to survive the delete and the internal
+            // comment's events have to stay hidden.
+            var publicComment = TicketComment.Create("The printer is on the third floor.", customer.Id, isInternal: false);
+            var internalComment = TicketComment.Create("Vendor escalation, not for the customer.", agent.Id, isInternal: true);
+
+            context.TicketComments.AddRange(publicComment, internalComment);
+            await context.SaveChangesAsync();
+
+            publicComment.Delete(customer.Id);
+            internalComment.Delete(agent.Id);
+
+            context.TicketHistories.AddRange(
+                TicketHistory.Created(ticket.Id, customer.Id),
+                TicketHistory.CommentAdded(ticket.Id, publicComment.Id, customer.Id),
+                TicketHistory.CommentAdded(ticket.Id, internalComment.Id, agent.Id),
+                TicketHistory.CommentUpdated(ticket.Id, publicComment.Id, customer.Id),
+                TicketHistory.CommentUpdated(ticket.Id, internalComment.Id, agent.Id),
+                TicketHistory.CommentDeleted(ticket.Id, publicComment.Id, customer.Id),
+                TicketHistory.CommentDeleted(ticket.Id, internalComment.Id, agent.Id));
+
+            await context.SaveChangesAsync();
+
+            var asCustomer = new GetTicketHistoryHandler(context, CreateCurrentUser(UserRole.Customer, customer.Id));
+
+            var customerResult = await asCustomer.Handle(new GetTicketHistoryQuery(ticket.Id), CancellationToken.None);
+
+            customerResult.IsSuccess.Should().BeTrue();
+            customerResult.Value.Should().HaveCount(4);
+            customerResult.Value.Select(row => row.TicketCommentId).Should().NotContain(internalComment.Id);
+            customerResult.Value.Select(row => row.Type).Should().ContainInOrder(
+                nameof(TicketHistoryType.Created),
+                nameof(TicketHistoryType.CommentAdded),
+                nameof(TicketHistoryType.CommentUpdated),
+                nameof(TicketHistoryType.CommentDeleted));
+
+            var asAgent = new GetTicketHistoryHandler(context, CreateCurrentUser(UserRole.Agent, agent.Id));
+
+            var agentResult = await asAgent.Handle(new GetTicketHistoryQuery(ticket.Id), CancellationToken.None);
+
+            // The filter is for the customer alone: an agent still sees the internal comment events.
+            agentResult.IsSuccess.Should().BeTrue();
+            agentResult.Value.Should().HaveCount(7);
+            agentResult.Value.Select(row => row.TicketCommentId).Should().Contain(internalComment.Id);
         });
     }
 
