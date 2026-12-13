@@ -106,6 +106,13 @@ public sealed class GetTicketHistoryHandlerTests
         history[0].ActionByUserFullName.Should().Be("Sara Customer");
         history[1].ActionByUserFullName.Should().Be("Omar Agent");
         history[1].TicketId.Should().Be(ticket.Id);
+
+        // The response field is CreatedAtUtc while the entity property is CreatedAt, so a projection
+        // that keeps the entity name maps nothing and leaves every row at default(DateTime). Pin the
+        // value to the rows that were stored, not just to "not the default".
+        history[0].CreatedAtUtc.Should().Be(created.CreatedAt);
+        history[1].CreatedAtUtc.Should().Be(assigned.CreatedAt);
+        history.Should().OnlyContain(entry => entry.CreatedAtUtc != default);
     }
 
     [Fact]
