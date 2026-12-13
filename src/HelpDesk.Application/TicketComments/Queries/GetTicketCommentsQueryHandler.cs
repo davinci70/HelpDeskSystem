@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.Application.TicketComments.Queries;
+namespace HelpDesk.Application.TicketComments.Queries;
 
 public sealed class GetTicketCommentsQueryHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     : IRequestHandler<GetTicketCommentsQuery, Result<PagedResult<GetTicketCommentsResponse>>>
@@ -16,9 +16,10 @@ public sealed class GetTicketCommentsQueryHandler(IApplicationDbContext context,
             return Result.Failure<PagedResult<GetTicketCommentsResponse>>(TicketErrors.TicketNotFound);
 
         var query = _context.TicketComments
+            .ApplyCommentVisibility(_currentUser)
             .AsNoTracking();
 
-        var comments = await ApplyCommentVisibility(query)
+        var comments = await query
             .Where(t => t.TicketId == request.TicketId && t.DeletedAtUtc == null)
             .OrderBy(tc => tc.CreatedAtUtc)
             .ThenBy(tc => tc.Id)
@@ -35,14 +36,5 @@ public sealed class GetTicketCommentsQueryHandler(IApplicationDbContext context,
             .ToPagedResultAsync(request.Page, request.PageSize, cancellationToken);
 
         return Result.Success(comments);
-    }
-
-
-    private IQueryable<TicketComment> ApplyCommentVisibility(IQueryable<TicketComment> query)
-    {
-        if (_currentUser.Role == nameof(UserRole.Customer))
-            query = query.Where(t => !t.IsInternal);
-        
-        return query;
     }
 }

@@ -1,4 +1,4 @@
-﻿namespace HelpDesk.Application.Tickets.Queries.GetTicketHistory;
+namespace HelpDesk.Application.Tickets.Queries.GetTicketHistory;
 
 public sealed class GetTicketHistoryHandler(IApplicationDbContext context, ICurrentUserService currentUser)
     : IRequestHandler<GetTicketHistoryQuery, Result<IReadOnlyList<GetTicketHistoryResponse>>>
@@ -18,9 +18,22 @@ public sealed class GetTicketHistoryHandler(IApplicationDbContext context, ICurr
             return Result.Failure<IReadOnlyList<GetTicketHistoryResponse>>(TicketErrors.TicketNotFound);
 
         // The history is a timeline, so it is returned whole and in order rather than paged.
-        var rows = await _context.TicketHistories
+        var query = _context.TicketHistories
             .AsNoTracking()
-            .Where(h => h.TicketId == request.TicketId)
+            .Where(h => h.TicketId == request.TicketId);
+
+        if (_currentUser.IsInRole(UserRole.Customer))
+        {
+            var visibleComments = _context.TicketComments
+                .ApplyCommentVisibility(_currentUser);
+
+            query = query.Where(h =>
+                h.TicketCommentId == null ||
+                visibleComments.Any(c =>
+                    c.Id == h.TicketCommentId && c.TicketId == h.TicketId));
+        }
+
+        var rows = await query
             .OrderBy(h => h.CreatedAt)
             .ThenBy(h => h.Id)
             .Select(h => new
@@ -37,22 +50,10 @@ public sealed class GetTicketHistoryHandler(IApplicationDbContext context, ICurr
                         .Select(u => u.FullName)
                         .FirstOrDefault(),
                 h.TicketCommentId,
-                h.CreatedAt
+                CreatedAtUtc = h.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
-        IReadOnlyList<GetTicketHistoryResponse> history = rows
-            .Select(row => new GetTicketHistoryResponse(
-                row.Id,
-                row.TicketId,
-                row.Type.ToString(),
-                row.Description,
-                row.ActionByUserId,
-                row.ActionByUserFullName,
-                row.TicketCommentId,
-                row.CreatedAt))
-            .ToList();
-
-        return Result.Success(history);
+        return Result.Success(rows.Adapt<IReadOnlyList<GetTicketHistoryResponse>>());
     }
 }
