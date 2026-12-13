@@ -217,11 +217,11 @@ public sealed class SqlServerQueryTests(SqlServerDatabase database) : IClassFixt
 
             // Both comments are soft-deleted: the policy hides an internal comment, never a deleted
             // one, so the public comment's events have to survive the delete and the internal
-            // comment's events have to stay hidden.
-            var publicComment = TicketComment.Create("The printer is on the third floor.", customer.Id, isInternal: false);
-            var internalComment = TicketComment.Create("Vendor escalation, not for the customer.", agent.Id, isInternal: true);
+            // comment's events have to stay hidden. They are added through the ticket, which is how
+            // the application creates them, so the foreign key is set from the ticket's own id.
+            var publicComment = ticket.AddComment("The printer is on the third floor.", customer.Id, isInternal: false);
+            var internalComment = ticket.AddComment("Vendor escalation, not for the customer.", agent.Id, isInternal: true);
 
-            context.TicketComments.AddRange(publicComment, internalComment);
             await context.SaveChangesAsync();
 
             publicComment.Delete(customer.Id);
