@@ -50,7 +50,7 @@ public sealed class GetTicketHistoryHandler(IApplicationDbContext context, ICurr
                         .Select(u => u.FullName)
                         .FirstOrDefault(),
                 h.TicketCommentId,
-                h.CreatedAt
+                CreatedAtUtc = h.CreatedAt
             })
             .ToListAsync(cancellationToken);
 
